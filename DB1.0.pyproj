@@ -1044,6 +1044,7 @@
     <Content Include=".env" />
     <Content Include=".env.exemple" />
     <Content Include="aFaire.txt" />
+    <Content Include="docker-compose.prod.yml" />
     <Content Include="docker-compose.yml" />
     <Content Include="Dockerfile" />
     <Content Include="env\.gitignore" />
