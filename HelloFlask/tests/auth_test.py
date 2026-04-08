@@ -1,5 +1,4 @@
-﻿import pytest
-from HelloFlask.models import *
+﻿from HelloFlask.models import *
 
 # code 200: render_template code 302: redirect
 

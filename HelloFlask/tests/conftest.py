@@ -31,16 +31,11 @@ def client(app):
 # -------------------------
 @pytest.fixture
 def db_session(app):
-    connection = db.engine.connect()
-    transaction = connection.begin()
-
-    db.session.bind = connection
-
-    yield db.session
-
-    transaction.rollback()
-    db.session.remove()
-    connection.close()
+    with app.app_context():
+        db.create_all()
+        yield db.session
+        db.session.remove()
+        db.drop_all()
 
 
 # -------------------------

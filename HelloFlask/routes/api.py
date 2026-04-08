@@ -7,17 +7,35 @@ from itertools import combinations
 
 api_bp = Blueprint('api', __name__)
 
+def get_users():
+    users = db.session.execute(select(User)).scalars().all()
+    return users
+
 @api_bp.route('/api/users', methods=['GET'])
 def users():
-    users = User.query.all()
+    users = get_users()
     return jsonify([u.to_json() for u in users])
 
 @api_bp.route('/api/maketeams', methods=['POST'])
 def make_teams():
     data = request.get_json()
+
+    if not data:
+        return jsonify({"error":"no data provided"}), 400
+
+
     usernames = data.get('players', [])
+
+    if not usernames:
+        return jsonify({"error": "players list is empty"}), 400
     
-    users = User.query.filter(User.username.in_(usernames)).all()
+    if len(usernames) < 2:
+        return jsonify({"error": "need at least two players"}), 400
+
+    users = db.session.execute(
+        select(User).where(User.username.in_(usernames))
+    ).scalars().all()
+
     players = [{'username': u.username, 'rating': trueskill.Rating(mu=u.mu, sigma=u.sigma)} for u in users]
 
     best_split = find_balanced_teams(players)

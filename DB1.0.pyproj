@@ -24,6 +24,7 @@
     <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="HelloFlask\tests\api_test.py" />
     <Compile Include="HelloFlask\tests\conftest.py" />
     <Compile Include="frontend\node_modules\flatted\python\flatted.py" />
     <Compile Include="HelloFlask\models.py" />
