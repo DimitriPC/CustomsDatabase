@@ -7,9 +7,9 @@ def test_login_page(client):
     assert response.status_code == 200
 
 
-def test_login_succesful(client, test_user):
+def test_login_succesful(client, test_users):
     response = client.post("/login", data={
-        "name": "validName",
+        "name": "validName1",
         "password": "validPassword"
     })
 
@@ -20,15 +20,15 @@ def test_login_succesful(client, test_user):
 def test_username_not_found(client):
     response = client.post("/login", data={
         "name": "invalidName",
-        "password": "validPassword"
+        "password": "validPassword1"
     })
 
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
 
-def test_password_wrong(client, test_user):
+def test_password_wrong(client, test_users):
     response = client.post("/login", data={
-        "name": "validName",
+        "name": "validName1",
         "password": "invalidPassword"
     })
 
@@ -38,15 +38,15 @@ def test_password_wrong(client, test_user):
 def test_empty_name(client):
     response = client.post("/login", data={
         "name": "",
-        "password": "validPassword"
+        "password": "validPassword1"
     })
 
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
 
-def test_empty_password(client, test_user):
+def test_empty_password(client, test_users):
     response = client.post("/login", data={
-        "name": "validName",
+        "name": "validName1",
         "password": ""
     })
 
@@ -56,15 +56,15 @@ def test_empty_password(client, test_user):
 def test_special_chars_name(client):
     response = client.post("/login", data={
         "name": "@👌",
-        "password": "validPassword"
+        "password": "validPassword1"
     })
 
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
 
-def test_special_chars_password(client, test_user):
+def test_special_chars_password(client, test_users):
     response = client.post("/login", data={
-        "name": "validName",
+        "name": "validName1",
         "password": "👌"
     })
 

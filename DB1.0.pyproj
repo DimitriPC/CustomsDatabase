@@ -35,6 +35,7 @@
     <Compile Include="HelloFlask\routes\users.py" />
     <Compile Include="HelloFlask\routes\__init__.py" />
     <Compile Include="HelloFlask\tests\auth_test.py" />
+    <Compile Include="HelloFlask\tests\match_test.py" />
     <Compile Include="HelloFlask\tests\__init__.py" />
     <Compile Include="HelloFlask\__init__.py" />
     <Compile Include="env\Lib\site-packages\pip\_internal\build_env.py" />

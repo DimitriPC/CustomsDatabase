@@ -1,23 +1,24 @@
 from flask import Blueprint, render_template
 from HelloFlask.models import *
 from flask_login import login_required, current_user
-from flask import render_template, url_for, redirect, request
+from flask import render_template, url_for, redirect, request, abort
 from werkzeug.utils import secure_filename
 import os
 
 matches_bp = Blueprint('matches', __name__)
 
-@matches_bp.route('/matches', methods=['GET', 'POST'])
+@matches_bp.route('/matches', methods=['GET'])
 @login_required
 def matches():
     matches = Match.query.order_by(Match.date_match.desc()).all()
     return render_template("matches.html", matches=matches)
         
-@matches_bp.route('/matches/<int:matchId>', methods=['GET', 'POST'])
+@matches_bp.route('/matches/<int:matchId>', methods=['GET'])
 @login_required
 def games(matchId):
     match = db.session.get(Match, matchId)
-    return render_template("game.html", match=match)
+    
+    return render_template("game.html", match=match) if match else abort(400, "Match not found")
 
 #admin route
 @matches_bp.route('/addGame/<int:matchId>', methods=['GET', 'POST'])
@@ -30,9 +31,15 @@ def addGame(matchId):
         winner_side = request.form.get('winner') 
         home_team_id = request.form.get('home_team_id')
         away_team_id = request.form.get('away_team_id')
+
+        if not winner_side or not home_team_id or not away_team_id:
+            abort(400, "Missing required fields")
+
+
         winner_team_id = home_team_id if (winner_side == "home") else away_team_id
 
         photo = request.files.get('photo')
+        db_path = None
 
         if photo and photo.filename:
             filename = secure_filename(photo.filename)
@@ -47,25 +54,22 @@ def addGame(matchId):
             db_path = os.path.join(str(match.match_id), filename)
         
         
-
         new_game = Game(
             first_to = request.form.get('first_to'),
             r6_map = request.form.get('r6map'),
             match_id = matchId,
             home_team_id = home_team_id,
             away_team_id = away_team_id,
-            score_home_team = int(request.form.get('score1')),
+            score_home_team = request.form.get('score1'),
             score_away_team = request.form.get('score2'),
             photo_url = db_path,
             winner_team_id = winner_team_id
         )
-
-        winner_team = db.session.get(MatchTeam, winner_team_id)
+        print(request.form)
 
         db.session.add(new_game)
         db.session.commit()
         
-
         return redirect(url_for('matches.addGame', matchId=match.match_id))
     
     return render_template("addGame.html", match=match)
@@ -74,12 +78,33 @@ def addGame(matchId):
 def add_match():
     if request.method == 'POST':
         # 1. Create the match
+        status = request.form.get('status')
+        first_to = request.form.get('first_to')
+        creator = current_user.user_id
+
+        if not status or not first_to or not creator:
+            abort(400, "Missing required fields")
+
+        try:
+            first_to = int(first_to)
+        except ValueError:
+            abort(400, "first_to must be an integer")
+
+        date_match_raw = request.form.get('date_match')
+        try:
+            date_match = datetime.strptime(date_match_raw, "%Y-%m-%dT%H:%M") if date_match_raw else None
+        except ValueError:
+            abort(400, "Invalid date format")
+
+        if not status or not first_to or not creator:
+            abort(400, "Missing required fields")
+
         new_match = Match(
-            creator = current_user.user_id,
-            date_match = request.form.get('date_match'),
-            status     = request.form.get('status'),
-            first_to   = request.form.get('first_to'),
-            description = request.form.get('description') or None
+            creator=creator,
+            date_match=request.form.get('date_match'),
+            status=status,
+            first_to=first_to,
+            description=request.form.get('description') or None
         )
         db.session.add(new_match)
         db.session.flush()  # get new_match.match_id before committing

@@ -1,6 +1,4 @@
-from math import exp
 from HelloFlask.models import *
-import trueskill
 
 def test_no_data_maketeams(client):
     res = client.post("/api/maketeams", json={})

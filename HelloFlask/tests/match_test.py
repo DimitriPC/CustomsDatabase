@@ -1,0 +1,285 @@
+from HelloFlask.models import *
+import pytest
+from datetime import date, datetime, timezone
+
+@pytest.fixture
+def setup_match(test_users):
+    user1 = test_users[0]
+    user2 = test_users[1]
+    new_match = Match(
+            creator = user1.user_id,
+            date_match = datetime.now(timezone.utc),    #timezone ?
+            status     = 'ongoing',
+            first_to   = 1,
+            description = 'Describing'
+        )
+    db.session.add(new_match)
+    db.session.flush()  # get new_match.match_id before committing
+
+    # 2. Create the two teams linked to this match
+    team1 = MatchTeam(match_id=new_match.match_id, side=TeamSide.HOME)
+    team2 = MatchTeam(match_id=new_match.match_id, side=TeamSide.AWAY)
+    db.session.add_all([team1, team2])
+    db.session.flush()  # get team IDs
+
+    # 3. Create participants for each team
+    db.session.add(MatchParticipant(
+                match_team_id=team1.match_team_id,
+                user_id=user1.user_id
+            ))
+    db.session.add(MatchParticipant(
+                match_team_id=team2.match_team_id,
+                user_id=user2.user_id
+            ))
+    
+    db.session.commit()
+    return new_match
+@pytest.fixture
+def setup_game(test_users, setup_match):
+    new_game = Game(
+        first_to = 4,
+        r6_map = "Chalet",
+        match_id = setup_match.match_id,
+        home_team_id = setup_match.match_teams[0].match_team_id,
+        away_team_id = setup_match.match_teams[1].match_team_id,
+        score_home_team = 4,
+        score_away_team = 2,
+        winner_team_id = setup_match.match_teams[0].match_team_id
+    )
+
+    db.session.add(new_game)
+    db.session.commit()
+    return new_game
+
+@pytest.fixture
+def setup_stats(setup_game, test):
+    game = setup_game
+    home_stats =  GameParticipantStats(
+        match_participant_id = game.home_team.participants[0],
+        game_id  = game.game_id,
+        kills    = 5,
+        assists  = 1,
+        deaths   = 4,
+        score    = 2000,
+        position = 2
+    )
+    away_stats =  GameParticipantStats(
+        match_participant_id = game.away_team.participants[0],
+        game_id  = game.game_id,
+        kills    = 9,
+        assists  = 3,
+        deaths   = 4,
+        score    = 5000,
+        position = 1
+    )
+    db.session.add(home_stats)
+    db.session.add(away_stats)
+    db.session.commit()
+    return game
+    
+# code 200: render_template code 302: redirect
+
+class TestAddMatch:
+    def test_all_matches_page(self, client, test_users):
+        client.post("/login", data={
+            "name": "validName1",
+            "password": "validPassword"
+        })
+        response = client.get("/matches")
+        assert response.status_code == 200
+
+    def test_match_page(self, setup_match, logged_in_client):
+        match = setup_match
+        match_id = match.match_id
+        response = logged_in_client.get(f"/matches/{match_id}")
+        assert response.status_code == 200
+
+    def test_add_match_page_invalid_match_id(self, logged_in_client):
+        bad_id = 999999
+        response = logged_in_client.get(f"/matches/{bad_id}")
+        assert response.status_code == 400
+
+    def test_add_match_page(self, client):
+        response = client.get("/add-match")
+        assert response.status_code == 200
+
+    def test_missing_fields_add_match(self, logged_in_client):
+        response = logged_in_client.post("/add-match", data={})
+        assert response.status_code == 400
+
+    def test_add_match_first_to_is_int(self, logged_in_client, test_users):
+        response = logged_in_client.post("add-match", data={
+            "date_match": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M"),
+            "status": "ongoing",
+            "first_to": "notanumber",
+            "description": "Test match",
+            "team1_player_1": test_users[0].user_id,
+            "team2_player_1": test_users[1].user_id,
+        })
+        assert response.status_code == 400
+
+    def test_add_match_date_is_valid(self, logged_in_client, test_users):
+        response = logged_in_client.post("add-match", data={
+            "date_match": "notadate",
+            "status": "ongoing",
+            "first_to": 3,
+            "description": "Test match",
+            "team1_player_1": test_users[0].user_id,
+            "team2_player_1": test_users[1].user_id,
+        })
+        assert response.status_code == 400
+
+class TestAddGame:
+    def test_add_game_page(self, logged_in_client, setup_match):
+        match = setup_match
+        match_id = match.match_id
+        response = logged_in_client.get(f"/addGame/{match_id}")
+        assert response.status_code == 200
+
+    def test_add_game_with_photo(self, logged_in_client, setup_match):
+        match = setup_match
+        from io import BytesIO
+        photo = (BytesIO(b"fake image content"), "test.jpg")
+
+        response = logged_in_client.post(f"/addGame/{match.match_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "first_to": 4,
+            "r6map": "Chalet",
+            "score1": 5,
+            "score2": 3,
+            "photo": photo
+        }, content_type="multipart/form-data")
+        assert response.status_code == 302
+
+    def test_add_game_no_photo(self, logged_in_client, setup_match):
+        match = setup_match
+
+        response = logged_in_client.post(f"addGame/{match.match_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "first_to": 4,
+            "r6map": "Chalet",
+            "score_home_team": 5,
+            "score_away_team": 3
+        })
+        assert response.status_code == 302
+
+    def test_add_game_with_photo_wrong_extension(self, logged_in_client, setup_match):
+        match = setup_match
+        from io import BytesIO
+        photo = (BytesIO(b"fake image content"), "test.xyz")
+
+        response = logged_in_client.post(f"addGame/{match.match_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "first_to": 4,
+            "r6map": "Chalet",
+            "score_home_team": 5,
+            "score_away_team": 3,
+            "photo": photo
+        }, content_type="multipart/form-data")
+        assert response.status_code == 400
+
+    def test_add_game_missing_fields(self, logged_in_client, setup_match):
+        match = setup_match
+        match_id = match.match_id
+        response = logged_in_client.post(f"addGame/{match_id}", data={})
+        assert response.status_code == 400
+
+    def test_add_game_match_not_found_post(self, logged_in_client, setup_match):
+        bad_id = 99999
+        match = setup_match
+        response = logged_in_client.post(f"addGame/{bad_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "first_to": 4,
+            "r6map": "Chalet",
+            "score_home_team": 5,
+            "score_away_team": 3,
+        })
+        assert response.status_code == 404
+        assert b"match not found" in response.data
+
+    def test_add_game_match_not_found_get(self, logged_in_client):
+        response = logged_in_client.get("/addGame/99999")
+        assert response.status_code == 404
+
+    def test_add_game_no_score(self, logged_in_client, setup_match):
+        match = setup_match
+
+        response = logged_in_client.post(f"addGame/{match.match_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "first_to": 4,
+            "r6map": "Chalet"
+        })
+        assert response.status_code == 302
+        assert b"score missing" in response.data
+
+    def test_add_game_invalid_score(self, logged_in_client, setup_match):
+        match = setup_match
+        response = logged_in_client.post(f"/addGame/{setup_match.match_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "score1": "abc",  # invalid
+            "score2": 4,
+        })
+        assert response.status_code == 400
+        assert b"score invalid" in response.data
+    
+class EnterStats:
+    def test_enter_stats_page(self, client, setup_game):
+        game = setup_game
+        response = client.get(f"/enterStats/{game.game_id}")
+        assert response.status_code == 200
+
+    def test_add_game_match_not_found_get(self, logged_in_client):
+        response = logged_in_client.get("/enterStats/99999")
+        assert response.status_code == 404
+
+    def test_enter_stats(self, logged_in_client, setup_game):
+        response = logged_in_client.post(f"/enterStats/{setup_game.game_id}", data={
+            "home_1_kills": 5,
+            "home_1_assists": 2,
+            "home_1_deaths": 3,
+            "home_1_score": 1200,
+            "home_1_position": 1,
+            "away_1_kills": 3,
+            "away_1_assists": 1,
+            "away_1_deaths": 5,
+            "away_1_score": 800,
+            "away_1_position": 3,
+        })
+        assert response.status_code == 302  # redirects on success
+
+        # verify stats were actually created in DB
+        from HelloFlask.models import GameParticipantStats
+        stats = GameParticipantStats.query.filter_by(game_id=setup_game.game_id).all()
+        assert len(stats) > 0     
+        
+    def test_update_existing_stats(self, logged_in_client, setup_game, setup_stats):
+        game = setup_stats
+        response = logged_in_client.post(f"/enterStats/{game.game_id}", data={
+            "home_1_kills": 99
+        })
+        assert response.status_code == 302
+
+        stat = GameParticipantStats.query.filter_by(game_id=setup_game.game_id).first()
+        assert stat.kills == 99  # verify it updated, not duplicated
+
+    def test_empty_stats(self, logged_in_client, setup_game):
+        # all fields empty -> should succeed with None values
+        response = logged_in_client.post(f"/enterStats/{setup_game.game_id}", data={})
+        assert response.status_code == 302
+
+
+#COMPLETE GAME
+#reach page
+#complete non existant game id
