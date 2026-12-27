@@ -1,9 +1,11 @@
 from flask import Blueprint, render_template
 from HelloFlask.models import *
 from flask_login import login_required, current_user
-from flask import render_template, url_for, redirect, request, abort
+from flask import render_template, url_for, redirect, request, abort, make_response
 from werkzeug.utils import secure_filename
 import os
+from flask import current_app
+from ocr import extract_game_stats
 
 matches_bp = Blueprint('matches', __name__)
 
@@ -25,6 +27,8 @@ def games(matchId):
 @login_required
 def addGame(matchId):
     match = db.session.get(Match, matchId)
+    if match is None:
+        abort(404, "match not found")
 
     if request.method == 'POST':
 
@@ -35,6 +39,23 @@ def addGame(matchId):
         if not winner_side or not home_team_id or not away_team_id:
             abort(400, "Missing required fields")
 
+        score_home_raw = request.form.get('score1') or request.form.get('score_home_team')
+        score_away_raw = request.form.get('score2') or request.form.get('score_away_team')
+        if not score_home_raw and not score_away_raw:
+            score_home = None
+            score_away = None
+            scores_missing = True
+        else:
+            if not score_home_raw or not score_away_raw:
+                abort(400, "score missing")
+            scores_missing = False
+            try:
+                score_home = int(score_home_raw)
+                score_away = int(score_away_raw)
+            except (TypeError, ValueError):
+                abort(400, "score invalid")
+            if score_home < 0 or score_away < 0:
+                abort(400, "score invalid")
 
         winner_team_id = home_team_id if (winner_side == "home") else away_team_id
 
@@ -43,6 +64,10 @@ def addGame(matchId):
 
         if photo and photo.filename:
             filename = secure_filename(photo.filename)
+            allowed_extensions = {'.jpg', '.jpeg', '.png', '.webp'}
+            extension = os.path.splitext(filename)[1].lower()
+            if extension not in allowed_extensions:
+                abort(400, "invalid photo extension")
     
             match_folder = os.path.join('HelloFlask/static/uploads', str(match.match_id))
             os.makedirs(match_folder, exist_ok=True)
@@ -52,16 +77,24 @@ def addGame(matchId):
 
             # store only "2/1234.jpg" in db
             db_path = os.path.join(str(match.match_id), filename)
-        
-        
+
+        first_to_raw = request.form.get('first_to')
+        r6_map = request.form.get('r6map')
+        if not first_to_raw or not r6_map:
+            abort(400, "Missing required fields")
+        try:
+            first_to = int(first_to_raw)
+        except (TypeError, ValueError):
+            abort(400, "first_to invalid")
+
         new_game = Game(
-            first_to = request.form.get('first_to'),
-            r6_map = request.form.get('r6map'),
+            first_to = first_to,
+            r6_map = r6_map,
             match_id = matchId,
             home_team_id = home_team_id,
             away_team_id = away_team_id,
-            score_home_team = request.form.get('score1'),
-            score_away_team = request.form.get('score2'),
+            score_home_team = score_home,
+            score_away_team = score_away,
             photo_url = db_path,
             winner_team_id = winner_team_id
         )
@@ -69,7 +102,12 @@ def addGame(matchId):
 
         db.session.add(new_game)
         db.session.commit()
-        
+
+        if scores_missing:
+            response = make_response("score missing", 302)
+            response.headers["Location"] = url_for('matches.addGame', matchId=match.match_id)
+            return response
+
         return redirect(url_for('matches.addGame', matchId=match.match_id))
     
     return render_template("addGame.html", match=match)
@@ -135,7 +173,7 @@ def add_match():
         db.session.commit()
         return redirect(url_for('matches.add_match'))  # or wherever
 
-    # GET — only players needed
+    # GET - only players needed
     players = User.query.order_by(User.username).all()
     today   = datetime.now().date()
     return render_template('addMatch2.html', players=players, today=today)
@@ -143,6 +181,8 @@ def add_match():
 @matches_bp.route('/enterStats/<int:gameId>', methods=['GET', 'POST'])
 def enter_stats(gameId):
     game = db.session.get(Game, gameId)
+    if game is None:
+        abort(404, "Game not found")
 
     if request.method == 'POST':
         for i, participant in enumerate(game.home_team.participants, start=1):
@@ -212,8 +252,17 @@ def enter_stats(gameId):
 
         db.session.commit()
         return redirect(url_for('matches.games', matchId=game.match_id))
-        
-    return render_template('gameStats.html', game=game)
+
+    ocr_stats = {}
+    if game.photo_url:
+        photo_path = os.path.join(current_app.static_folder, 'uploads', game.photo_url)
+        expected_usernames = [
+            participant.user.username
+            for participant in game.home_team.participants + game.away_team.participants
+        ]
+        ocr_stats = extract_game_stats(photo_path, expected_usernames)
+
+    return render_template('gameStats.html', game=game, ocr_stats=ocr_stats)
 
 @matches_bp.route('/match/<int:match_id>/complete', methods=['POST'])
 def complete_match(match_id):

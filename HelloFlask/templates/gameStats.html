@@ -376,6 +376,14 @@ td.center {
 
     {# ── Form ── #}
     <form method="POST" action="{{ url_for('matches.enter_stats', gameId=game.game_id) }}">
+        {% if ocr_stats %}
+        <div class="stats-table-wrap" style="padding:16px; margin-bottom:32px;">
+            <strong>OCR suggestions</strong>
+            <span style="color:var(--muted); margin-left:8px;">
+                {{ ocr_stats|length }} player row(s) extracted. Review before saving.
+            </span>
+        </div>
+        {% endif %}
 
         {# ── Home team ── #}
         <div class="team-section">
@@ -410,23 +418,23 @@ td.center {
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_kills" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].kills if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('kills', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_assists" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].assists if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('assists', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_deaths" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('deaths', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_score" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].score if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="text" class="pos-select" name="home_{{ loop.index }}_position" placeholder="e.g. IQ"
-                                       value="{{ participant.game_stats[0].position if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('position', '') if ocr_stats else '') }}">
                             </td>
                         </tr>
                         {% endfor %}
@@ -468,23 +476,23 @@ td.center {
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_kills" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].kills if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('kills', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_assists" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].assists if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('assists', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_deaths" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('deaths', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_score" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].score if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="text" class="pos-select" name="away_{{ loop.index }}_position" placeholder="e.g. IQ"
-                                       value="{{ participant.game_stats[0].position if participant.game_stats else '' }}">
+                                       value="{{ participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('position', '') if ocr_stats else '') }}">
                             </td>
                         </tr>
                         {% endfor %}

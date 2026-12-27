@@ -23,6 +23,8 @@ A Flask and React application for organizing Rainbow Six Siege customs, recordin
 - Add a game to an existing match.
 - Record both teams, the selected map, the score, the winner, and the first-to score target.
 - Optionally upload a game photo.
+- Extract suggested player names and stats from supported Rainbow Six Siege scoreboard screenshots.
+- Review OCR suggestions on the game stats page before saving them.
 - Delete a game.
 - Enter or update kills, assists, deaths, score, and position for each player.
 - Complete matches and games from their pages.
@@ -176,6 +178,7 @@ Run a test file:
 python -m pytest HelloFlask/tests/auth_test.py
 python -m pytest HelloFlask/tests/api_test.py
 python -m pytest HelloFlask/tests/match_test.py
+python -m pytest HelloFlask/tests/ocr_test.py
 ```
 
 Run a specific test:
