@@ -291,6 +291,12 @@ tbody td {
         border-color: var(--accent);
     }
 
+    .pos-select[readonly] {
+        background: var(--surface2);
+        cursor: default;
+        color: var(--muted);
+    }
+
 td.center {
     text-align: center;
 }
@@ -525,9 +531,9 @@ td.center {
                                        value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
-                                <input type="text" class="pos-select" name="home_{{ loop.index }}_position" placeholder="e.g. IQ"
+                                <input type="number" class="pos-select" name="home_{{ loop.index }}_position" readonly
                                        {{ 'disabled' if not can_edit }}
-                                       value="{{ (participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('position') or '')) or '' }}">
+                                       value="{{ home_positions.get(participant.match_participant_id, '') }}">
                             </td>
                         </tr>
                         {% endfor %}
@@ -589,9 +595,9 @@ td.center {
                                        value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
-                                <input type="text" class="pos-select" name="away_{{ loop.index }}_position" placeholder="e.g. IQ"
+                                <input type="number" class="pos-select" name="away_{{ loop.index }}_position" readonly
                                        {{ 'disabled' if not can_edit }}
-                                       value="{{ (participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('position') or '')) or '' }}">
+                                       value="{{ away_positions.get(participant.match_participant_id, '') }}">
                             </td>
                         </tr>
                         {% endfor %}

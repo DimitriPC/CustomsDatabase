@@ -11,6 +11,61 @@ import threading
 matches_bp = Blueprint('matches', __name__)
 
 
+def competition_positions(score_by_participant):
+    ranked_scores = sorted(
+        ((participant_id, score) for participant_id, score in score_by_participant.items()
+         if score is not None),
+        key=lambda item: item[1],
+        reverse=True
+    )
+
+    positions = {}
+    previous_score = None
+    previous_position = 0
+    for index, (participant_id, score) in enumerate(ranked_scores, start=1):
+        if previous_score is None or score != previous_score:
+            position = index
+        else:
+            position = previous_position
+        positions[participant_id] = position
+        previous_score = score
+        previous_position = position
+
+    return positions
+
+
+def apply_team_positions(game, team, ocr_stats=None, persist=True):
+    ocr_stats = ocr_stats or {}
+    score_by_participant = {}
+
+    for participant in team.participants:
+        stat = next(
+            (item for item in participant.game_stats if item.game_id == game.game_id),
+            None
+        )
+        score = stat.score if stat and stat.score is not None else ocr_stats.get(
+            participant.display_name,
+            {}
+        ).get('score')
+        if isinstance(score, str):
+            try:
+                score = int(score)
+            except ValueError:
+                score = None
+        score_by_participant[participant.match_participant_id] = score
+
+    positions = competition_positions(score_by_participant)
+    for participant in team.participants:
+        position = positions.get(participant.match_participant_id)
+        stat = next(
+            (item for item in participant.game_stats if item.game_id == game.game_id),
+            None
+        )
+        if persist and stat:
+            stat.position = position
+
+    return positions
+
 def start_game_ocr(app, game_id):
     def run():
         with app.app_context():
@@ -339,12 +394,22 @@ def enter_stats(gameId):
                     position = position     if position else None,
                 ))
 
+        db.session.flush()
+        apply_team_positions(game, game.home_team, game.ocr_stats_cache)
+        apply_team_positions(game, game.away_team, game.ocr_stats_cache)
         db.session.commit()
         return redirect(url_for('matches.games', matchId=game.match_id))
 
     ocr_stats = game.ocr_stats_cache or {}
-
-    return render_template('gameStats.html', game=game, ocr_stats=ocr_stats)
+    home_positions = apply_team_positions(game, game.home_team, ocr_stats, persist=False)
+    away_positions = apply_team_positions(game, game.away_team, ocr_stats, persist=False)
+    return render_template(
+        'gameStats.html',
+        game=game,
+        ocr_stats=ocr_stats,
+        home_positions=home_positions,
+        away_positions=away_positions
+    )
 
 @matches_bp.route('/match/<int:match_id>/complete', methods=['POST'])
 def complete_match(match_id):

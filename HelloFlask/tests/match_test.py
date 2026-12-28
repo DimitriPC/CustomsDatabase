@@ -1,6 +1,18 @@
 from HelloFlask.models import *
 import pytest
 from datetime import date, datetime, timezone
+from HelloFlask.routes.matches import competition_positions
+
+
+def test_competition_positions_with_ties():
+    positions = competition_positions({
+        1: 100,
+        2: 90,
+        3: 90,
+        4: 80,
+        5: 70,
+    })
+    assert positions == {1: 1, 2: 2, 3: 2, 4: 4, 5: 5}
 
 @pytest.fixture
 def setup_match(test_users):
@@ -405,6 +417,37 @@ class EnterStats:
             "home_1_kills": 99
         })
         assert response.status_code == 403
+
+    def test_positions_use_competition_ranking_for_tied_scores(
+        self, logged_in_client, setup_game, test_users
+    ):
+        test_users[0].is_admin = True
+        for index in range(2, 6):
+            db.session.add(MatchParticipant(
+                match_team_id=setup_game.home_team_id,
+                unregistered_name=f"Placeholder {index}"
+            ))
+        db.session.commit()
+
+        data = {}
+        for index, score in enumerate([100, 90, 90, 80, 70], start=1):
+            data[f"home_{index}_score"] = score
+
+        response = logged_in_client.post(
+            f"/enterStats/{setup_game.game_id}",
+            data=data
+        )
+
+        assert response.status_code == 302
+        stats = GameParticipantStats.query.filter_by(
+            game_id=setup_game.game_id
+        ).all()
+        positions = {stat.score: stat.position for stat in stats
+                     if stat.match_participant_id in {
+                         participant.match_participant_id
+                         for participant in setup_game.home_team.participants
+                     }}
+        assert positions == {100: 1, 90: 2, 80: 4, 70: 5}
 
     def test_add_game_match_not_found_get(self, logged_in_client):
         response = logged_in_client.get("/enterStats/99999")
