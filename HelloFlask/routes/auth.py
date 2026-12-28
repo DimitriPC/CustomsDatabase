@@ -53,13 +53,12 @@ def login():
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
-    abort(404)
     if request.method == "POST":
         username = request.form["username"]
         password = request.form["password"].encode("utf-8")
         real_name = request.form["real_name"]
 
-        user = User.query.filter_by(real_name=username).first()
+        user = User.query.filter_by(username=username).first()
 
         # If user already exists
         if user:
@@ -73,7 +72,7 @@ def register():
             salt = bcrypt.gensalt()
             hashed = bcrypt.hashpw(password, salt)
 
-            user.password = hashed
+            user.password = hashed.decode("utf-8")
             user.real_name = real_name
             db.session.commit()
 

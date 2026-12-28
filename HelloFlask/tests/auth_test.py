@@ -7,6 +7,28 @@ def test_login_page(client):
     assert response.status_code == 200
 
 
+def test_register_page(client):
+    response = client.get("/register")
+    assert response.status_code == 200
+
+
+def test_register_new_user(client, db_session):
+    response = client.post("/register", data={
+        "username": "newUser",
+        "password": "validPassword",
+        "real_name": "New User"
+    })
+
+    assert response.status_code == 302
+    assert "/matches" in response.headers["Location"]
+
+    user = db_session.execute(
+        select(User).where(User.username == "newUser")
+    ).scalar_one_or_none()
+    assert user is not None
+    assert user.password is not None
+
+
 def test_login_succesful(client, test_users):
     response = client.post("/login", data={
         "name": "validName1",
