@@ -182,18 +182,40 @@ def add_match():
 
         # 3. Create participants for each team
         for i in range(1, 6):
-            player_name = request.form.get(f'team1_player_{i}', '').strip()
-            if player_name:
+            player_id = request.form.get(f'team1_player_{i}_id')
+            player_name = request.form.get(
+                f'team1_player_{i}_name',
+                request.form.get(f'team1_player_{i}', '')
+            ).strip()
+            if player_id:
+                participant = MatchParticipant(
+                    match_team_id=team1.match_team_id,
+                    user_id=int(player_id)
+                )
+            elif player_name:
                 participant = create_match_participant(team1.match_team_id, player_name)
-                if participant:
-                    db.session.add(participant)
+            else:
+                participant = None
+            if participant:
+                db.session.add(participant)
 
         for i in range(1, 6):
-            player_name = request.form.get(f'team2_player_{i}', '').strip()
-            if player_name:
+            player_id = request.form.get(f'team2_player_{i}_id')
+            player_name = request.form.get(
+                f'team2_player_{i}_name',
+                request.form.get(f'team2_player_{i}', '')
+            ).strip()
+            if player_id:
+                participant = MatchParticipant(
+                    match_team_id=team2.match_team_id,
+                    user_id=int(player_id)
+                )
+            elif player_name:
                 participant = create_match_participant(team2.match_team_id, player_name)
-                if participant:
-                    db.session.add(participant)
+            else:
+                participant = None
+            if participant:
+                db.session.add(participant)
 
         db.session.commit()
         return redirect(url_for('matches.add_match'))  # or wherever

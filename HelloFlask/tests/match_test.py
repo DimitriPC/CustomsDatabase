@@ -80,6 +80,16 @@ def setup_stats(setup_game, test):
 # code 200: render_template code 302: redirect
 
 class TestAddMatch:
+    def test_add_match_page_has_searchable_registered_players(self, logged_in_client, test_users):
+        response = logged_in_client.get("/add-match")
+        page = response.get_data(as_text=True)
+
+        assert response.status_code == 200
+        assert "Search or enter username" in page
+        assert "as placeholder" in page
+        assert "registeredPlayers" in page
+        assert "validUsername1" in page
+
     def test_add_match_accepts_unregistered_username(self, logged_in_client):
         response = logged_in_client.post("/add-match", data={
             "date_match": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -97,6 +107,22 @@ class TestAddMatch:
         assert home_participant.user_id is None
         assert home_participant.unregistered_name == "GhostPlayer"
         assert home_participant.display_name == "GhostPlayer"
+
+    def test_add_match_selects_registered_user_id(self, logged_in_client, test_users):
+        response = logged_in_client.post("/add-match", data={
+            "date_match": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "status": "ongoing",
+            "first_to": "3",
+            "description": "Registered player selection",
+            "team1_player_1_name": "Someone typed",
+            "team1_player_1_id": str(test_users[0].user_id),
+            "team2_player_1_name": "validUsername2",
+        })
+
+        assert response.status_code == 302
+        match = Match.query.filter_by(description="Registered player selection").first()
+        assert match is not None
+        assert match.match_teams[0].participants[0].user_id == test_users[0].user_id
 
     def test_admin_can_link_unregistered_participant(self, logged_in_client, setup_match, test_users):
         setup_match.match_teams[0].participants[0].user_id = None

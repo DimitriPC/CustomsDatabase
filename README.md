@@ -161,6 +161,8 @@ flask db upgrade
 
 Flask migrations are stored in `migrations/`.
 
+Production and Docker containers run `flask db upgrade` automatically before Gunicorn starts.
+
 ## Testing
 
 The automated tests use an isolated in-memory SQLite database configured by `TestConfig`.

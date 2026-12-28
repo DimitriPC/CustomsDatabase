@@ -145,6 +145,10 @@ input:focus {
     text-transform: uppercase;
 }
 
+.player-picker {
+    position: relative;
+}
+
 .player-select {
     width: 100%;
     background: var(--surface3);
@@ -161,9 +165,53 @@ input:focus {
     -webkit-appearance: none;
 }
 
-    .player-select:focus {
-        border-color: var(--accent3);
-    }
+.player-select:focus {
+    border-color: var(--accent3);
+}
+
+.player-options {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 180px;
+    overflow-y: auto;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    display: none;
+}
+
+.player-options.open {
+    display: block;
+}
+
+.player-option {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    padding: 10px 12px;
+    cursor: pointer;
+}
+
+.player-option:last-child {
+    border-bottom: none;
+}
+
+.player-option:hover,
+.player-option:focus {
+    background: var(--surface2);
+    color: var(--accent);
+}
+
+.player-option.placeholder {
+    color: var(--accent3);
+}
 
 /* ── Submit ── */
 .submit-btn {
@@ -227,10 +275,17 @@ input:focus {
                     {% for slot in range(1, 6) %}
                     <div class="slot-wrap">
                         <span class="slot-label">Player {{ slot }}</span>
-                        <input type="text"
-                               name="team{{ team_num }}_player_{{ slot }}"
-                               class="player-select"
-                               placeholder="Username">
+                        <div class="player-picker">
+                            <input type="text"
+                                   name="team{{ team_num }}_player_{{ slot }}_name"
+                                   class="player-select"
+                                   placeholder="Search or enter username"
+                                   autocomplete="off">
+                            <input type="hidden"
+                                   name="team{{ team_num }}_player_{{ slot }}_id"
+                                   value="">
+                            <div class="player-options" role="listbox"></div>
+                        </div>
                     </div>
                     {% endfor %}
 
@@ -244,5 +299,73 @@ input:focus {
 
     <button type="submit" class="submit-btn">Create Match</button>
 </form>
+
+    <script>
+    const registeredPlayers = [
+        {% for player in players | sort(attribute='username') %}
+        { id: {{ player.user_id }}, name: {{ player.username | tojson }} },
+        {% endfor %}
+    ];
+
+    document.querySelectorAll('.player-picker').forEach(function(picker) {
+        const input = picker.querySelector('.player-select');
+        const hidden = picker.querySelector('input[type="hidden"]');
+        const options = picker.querySelector('.player-options');
+
+        function closeOptions() {
+            options.classList.remove('open');
+        }
+
+        function renderOptions() {
+            const query = input.value.trim().toLowerCase();
+            const matches = registeredPlayers.filter(function(player) {
+                return !query || player.name.toLowerCase().includes(query);
+            });
+
+            options.replaceChildren();
+
+            matches.forEach(function(player) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'player-option';
+                button.textContent = player.name;
+                button.addEventListener('mousedown', function(event) {
+                    event.preventDefault();
+                    input.value = player.name;
+                    hidden.value = player.id;
+                    closeOptions();
+                });
+                options.appendChild(button);
+            });
+
+            if (query && matches.length === 0) {
+                const placeholder = document.createElement('button');
+                placeholder.type = 'button';
+                placeholder.className = 'player-option placeholder';
+                placeholder.textContent = 'Add "' + input.value.trim() + '" as placeholder';
+                placeholder.addEventListener('mousedown', function(event) {
+                    event.preventDefault();
+                    hidden.value = '';
+                    closeOptions();
+                });
+                options.appendChild(placeholder);
+            }
+
+            options.classList.add('open');
+        }
+
+        input.addEventListener('input', function() {
+            hidden.value = '';
+            renderOptions();
+        });
+        input.addEventListener('focus', renderOptions);
+
+        document.addEventListener('mousedown', function(event) {
+            if (!picker.contains(event.target)) {
+                closeOptions();
+            }
+        });
+    });
+    </script>
 
 {% endblock %}
