@@ -8,6 +8,21 @@ from flask_bcrypt import bcrypt
 admin_bp = Blueprint('admin', __name__)
 
 
+@admin_bp.route('/game/<int:game_id>/toggle-stats-lock', methods=['POST'])
+@login_required
+def toggle_game_stats_lock(game_id):
+    if not current_user.is_admin:
+        abort(403)
+
+    game = db.session.get(Game, game_id)
+    if game is None:
+        abort(404, "Game not found")
+
+    game.stats_locked = not game.stats_locked
+    db.session.commit()
+    return redirect(url_for('matches.enter_stats', gameId=game.game_id))
+
+
 @admin_bp.route('/match-participant/<int:participant_id>/link', methods=['POST'])
 @login_required
 def link_match_participant(participant_id):

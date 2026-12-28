@@ -124,6 +124,19 @@ def addGame(matchId):
         db.session.add(new_game)
         db.session.commit()
 
+        if db_path:
+            photo_path = os.path.join(current_app.static_folder, 'uploads', db_path)
+            expected_usernames = [
+                participant.display_name
+                for participant in new_game.home_team.participants
+                + new_game.away_team.participants
+            ]
+            new_game.ocr_stats_cache = extract_game_stats(
+                photo_path,
+                expected_usernames
+            )
+            db.session.commit()
+
         if scores_missing:
             response = make_response("score missing", 302)
             response.headers["Location"] = url_for('matches.addGame', matchId=match.match_id)
@@ -226,13 +239,19 @@ def add_match():
     return render_template('addMatch2.html', players=players, today=today)
 
 @matches_bp.route('/enterStats/<int:gameId>', methods=['GET', 'POST'])
+@login_required
 def enter_stats(gameId):
     game = db.session.get(Game, gameId)
     if game is None:
         abort(404, "Game not found")
 
     if request.method == 'POST':
+        if game.stats_locked:
+            abort(403, "Stats are locked")
+
         for i, participant in enumerate(game.home_team.participants, start=1):
+            if not current_user.is_admin and participant.user_id != current_user.user_id:
+                continue
             kills    = request.form.get(f'home_{i}_kills')
             assists  = request.form.get(f'home_{i}_assists')
             deaths   = request.form.get(f'home_{i}_deaths')
@@ -266,6 +285,8 @@ def enter_stats(gameId):
 
         # Away team participants
         for i, participant in enumerate(game.away_team.participants, start=1):
+            if not current_user.is_admin and participant.user_id != current_user.user_id:
+                continue
             kills    = request.form.get(f'away_{i}_kills')
             assists  = request.form.get(f'away_{i}_assists')
             deaths   = request.form.get(f'away_{i}_deaths')
@@ -300,14 +321,16 @@ def enter_stats(gameId):
         db.session.commit()
         return redirect(url_for('matches.games', matchId=game.match_id))
 
-    ocr_stats = {}
-    if game.photo_url:
+    ocr_stats = game.ocr_stats_cache or {}
+    if game.photo_url and game.ocr_stats_cache is None:
         photo_path = os.path.join(current_app.static_folder, 'uploads', game.photo_url)
         expected_usernames = [
             participant.display_name
             for participant in game.home_team.participants + game.away_team.participants
         ]
         ocr_stats = extract_game_stats(photo_path, expected_usernames)
+        game.ocr_stats_cache = ocr_stats
+        db.session.commit()
 
     return render_template('gameStats.html', game=game, ocr_stats=ocr_stats)
 

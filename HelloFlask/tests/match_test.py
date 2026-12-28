@@ -216,6 +216,36 @@ class TestAddGame:
         }, content_type="multipart/form-data")
         assert response.status_code == 302
 
+    def test_add_game_caches_ocr_results(self, logged_in_client, setup_match, monkeypatch):
+        match = setup_match
+        from io import BytesIO
+        import HelloFlask.routes.matches as matches_route
+
+        calls = []
+
+        def fake_extract(image_path, expected_names):
+            calls.append((image_path, expected_names))
+            return {"validName1": {"kills": 10}}
+
+        monkeypatch.setattr(matches_route, "extract_game_stats", fake_extract)
+        photo = (BytesIO(b"fake image content"), "test.jpg")
+
+        response = logged_in_client.post(f"/addGame/{match.match_id}", data={
+            "winner": "home",
+            "home_team_id": match.match_teams[0].match_team_id,
+            "away_team_id": match.match_teams[1].match_team_id,
+            "first_to": 4,
+            "r6map": "Chalet",
+            "score1": 5,
+            "score2": 3,
+            "photo": photo
+        }, content_type="multipart/form-data")
+
+        assert response.status_code == 302
+        assert len(calls) == 1
+        game = Game.query.filter_by(match_id=match.match_id).first()
+        assert game.ocr_stats_cache == {"validName1": {"kills": 10}}
+
     def test_add_game_no_photo(self, logged_in_client, setup_match):
         match = setup_match
 
@@ -298,10 +328,52 @@ class TestAddGame:
         assert b"score invalid" in response.data
     
 class EnterStats:
-    def test_enter_stats_page(self, client, setup_game):
+    def test_enter_stats_page(self, logged_in_client, setup_game):
         game = setup_game
-        response = client.get(f"/enterStats/{game.game_id}")
+        response = logged_in_client.get(f"/enterStats/{game.game_id}")
         assert response.status_code == 200
+
+    def test_enter_stats_page_reuses_cached_ocr(self, logged_in_client, setup_game, monkeypatch):
+        setup_game.photo_url = "2/test.jpg"
+        setup_game.ocr_stats_cache = {"validName1": {"kills": 10}}
+        db.session.commit()
+
+        import HelloFlask.routes.matches as matches_route
+
+        def fail_extract(*args):
+            raise AssertionError("OCR should not run when cache exists")
+
+        monkeypatch.setattr(matches_route, "extract_game_stats", fail_extract)
+        response = logged_in_client.get(f"/enterStats/{setup_game.game_id}")
+
+        assert response.status_code == 200
+
+    def test_other_player_cannot_update_another_row(self, logged_in_client, setup_game):
+        response = logged_in_client.post(f"/enterStats/{setup_game.game_id}", data={
+            "away_1_kills": 99
+        })
+        assert response.status_code == 302
+        stat = GameParticipantStats.query.filter_by(game_id=setup_game.game_id).first()
+        assert stat is None
+
+    def test_admin_can_lock_stats(self, logged_in_client, setup_game, test_users):
+        test_users[0].is_admin = True
+        db.session.commit()
+
+        response = logged_in_client.post(
+            f"/game/{setup_game.game_id}/toggle-stats-lock"
+        )
+        assert response.status_code == 302
+        assert db.session.get(Game, setup_game.game_id).stats_locked is True
+
+    def test_locked_stats_are_read_only(self, logged_in_client, setup_game):
+        setup_game.stats_locked = True
+        db.session.commit()
+
+        response = logged_in_client.post(f"/enterStats/{setup_game.game_id}", data={
+            "home_1_kills": 99
+        })
+        assert response.status_code == 403
 
     def test_add_game_match_not_found_get(self, logged_in_client):
         response = logged_in_client.get("/enterStats/99999")

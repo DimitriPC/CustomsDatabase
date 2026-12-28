@@ -322,6 +322,37 @@ td.center {
         transform: translateY(0);
     }
 
+.lock-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+}
+
+.lock-banner.locked {
+    color: var(--accent2);
+}
+
+.lock-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.stat-input:disabled,
+.pos-select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 @media (max-width: 600px) {
     .stat-input {
         width: 52px;
@@ -355,6 +386,21 @@ td.center {
 
     <a href="{{ url_for('matches.games', matchId=game.match_id) }}" class="back">‹ Back to Games</a>
 
+    {% if current_user.is_admin %}
+    <div class="lock-banner {{ 'locked' if game.stats_locked }}">
+        <strong>{{ 'Stats are locked - read only' if game.stats_locked else 'Stats are editable until locked' }}</strong>
+        <form method="POST" action="{{ url_for('admin.toggle_game_stats_lock', game_id=game.game_id) }}">
+            <button type="submit" class="lock-btn">
+                {{ 'Unlock Stats' if game.stats_locked else 'Lock Stats' }}
+            </button>
+        </form>
+    </div>
+    {% elif game.stats_locked %}
+    <div class="lock-banner locked">
+        <strong>Stats are locked - read only</strong>
+    </div>
+    {% endif %}
+
     <header>
         <h1>Game Stats</h1>
         <div class="game-meta">
@@ -376,6 +422,14 @@ td.center {
 
     {# ── Form ── #}
     <form method="POST" action="{{ url_for('matches.enter_stats', gameId=game.game_id) }}">
+        {% set editable = namespace(value=current_user.is_admin) %}
+        {% if not game.stats_locked and not editable.value %}
+            {% for participant in game.home_team.participants + game.away_team.participants %}
+                {% if participant.user_id == current_user.user_id %}
+                    {% set editable.value = true %}
+                {% endif %}
+            {% endfor %}
+        {% endif %}
         {% if ocr_stats %}
         <div class="stats-table-wrap" style="padding:16px; margin-bottom:32px;">
             <strong>OCR suggestions</strong>
@@ -406,6 +460,7 @@ td.center {
                     </thead>
                     <tbody>
                         {% for participant in game.home_team.participants %}
+                        {% set can_edit = not game.stats_locked and (current_user.is_admin or participant.user_id == current_user.user_id) %}
                         <tr>
                             <td>
                                 <div class="player-cell">
@@ -418,22 +473,27 @@ td.center {
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_kills" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('kills', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_assists" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('assists', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_deaths" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('deaths', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_score" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="text" class="pos-select" name="home_{{ loop.index }}_position" placeholder="e.g. IQ"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ (participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('position') or '')) or '' }}">
                             </td>
                         </tr>
@@ -464,6 +524,7 @@ td.center {
                     </thead>
                     <tbody>
                         {% for participant in game.away_team.participants %}
+                        {% set can_edit = not game.stats_locked and (current_user.is_admin or participant.user_id == current_user.user_id) %}
                         <tr>
                             <td>
                                 <div class="player-cell">
@@ -476,22 +537,27 @@ td.center {
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_kills" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('kills', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_assists" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('assists', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_deaths" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('deaths', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_score" min="0" placeholder="0"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="text" class="pos-select" name="away_{{ loop.index }}_position" placeholder="e.g. IQ"
+                                       {{ 'disabled' if not can_edit }}
                                        value="{{ (participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('position') or '')) or '' }}">
                             </td>
                         </tr>
@@ -501,7 +567,9 @@ td.center {
             </div>
         </div>
 
+        {% if not game.stats_locked and editable.value %}
         <button type="submit" class="submit-btn">Save Stats</button>
+        {% endif %}
     </form>
 
 </div>

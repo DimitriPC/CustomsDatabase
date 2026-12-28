@@ -99,6 +99,8 @@ class Game(db.Model):
     first_to: Mapped[int]
     r6_map: Mapped[str]
     photo_url: Mapped[str | None]
+    stats_locked: Mapped[bool] = mapped_column(default=False, server_default='false', nullable=False)
+    ocr_stats_cache: Mapped[dict | None] = mapped_column(db.JSON, nullable=True)
 
     match_id: Mapped[int] = mapped_column(ForeignKey("match.match_id"), nullable=False)
 
