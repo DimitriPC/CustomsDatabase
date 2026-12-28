@@ -34,6 +34,51 @@ def _read_original_text_data(image):
     return data
 
 
+def _preprocess_variants(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+    _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    adaptive = cv2.adaptiveThreshold(
+        gray,
+        255,
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY,
+        31,
+        7,
+    )
+    return {
+        "gray": gray,
+        "clahe": clahe,
+        "otsu": otsu,
+        "adaptive": adaptive,
+    }
+
+
+def _read_variant_lines(image, crop=None, psm=11, scale=2.0):
+    if crop:
+        left, top, right, bottom = crop
+        source = image[top:bottom, left:right]
+    else:
+        source = image
+
+    all_lines = []
+    for variant in _preprocess_variants(source).values():
+        enlarged = cv2.resize(
+            variant,
+            None,
+            fx=scale,
+            fy=scale,
+            interpolation=cv2.INTER_CUBIC,
+        )
+        data = pytesseract.image_to_data(
+            enlarged,
+            config=f"--psm {psm}",
+            output_type=pytesseract.Output.DICT,
+        )
+        all_lines.append((data, _line_data(data)))
+    return all_lines
+
+
 def _line_data(data):
     lines = {}
     for index, text in enumerate(data["text"]):
@@ -184,8 +229,7 @@ def _read_right_stats_data(image):
 
 
 def _stats_from_right_region(image, right_data, right_lines, name_line):
-    ocr_scale = 1800 / image.shape[1] if image.shape[1] < 1800 else 1.0
-    name_y = name_line["center_y"] / ocr_scale
+    name_y = name_line["center_y"]
 
     best_line = None
     best_distance = float("inf")
@@ -230,6 +274,8 @@ def _stats_from_right_region(image, right_data, right_lines, name_line):
 
     if "score" not in values:
         return None
+    if values["score"] < 1000 or values["score"] > 100000:
+        return None
 
     if "deaths" not in values:
         values["deaths"] = 0
@@ -243,6 +289,285 @@ def _stats_from_right_region(image, right_data, right_lines, name_line):
     }
 
 
+def _extract_right_rows_by_columns(image):
+    height, width = image.shape[:2]
+    crop = image[:, int(width * 0.55):]
+    crop = cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+
+    rows = []
+    crop_width = crop.shape[1]
+    for variant in _preprocess_variants(crop).values():
+        data = pytesseract.image_to_data(
+            variant,
+            config="--psm 6",
+            output_type=pytesseract.Output.DICT,
+        )
+        lines = _line_data(data)
+        for line in lines.values():
+            top = line["top"]
+            values = {}
+            for index, text in enumerate(data["text"]):
+                if int(data["conf"][index]) < 20:
+                    continue
+
+                token = _integer_token(text)
+                if token is None:
+                    continue
+
+                word_top = int(data["top"][index])
+                if abs(word_top - top) > max(line["bottom"] - line["top"], 20):
+                    continue
+
+                word_left = int(data["left"][index])
+                ratio = word_left / crop_width
+                if 0.30 <= ratio < 0.48:
+                    values["score"] = token
+                elif 0.48 <= ratio < 0.58:
+                    values["kills"] = token
+                elif 0.58 <= ratio < 0.68:
+                    values["assists"] = token
+                elif 0.68 <= ratio < 0.78:
+                    values["deaths"] = token
+                elif 0.78 <= ratio < 0.90:
+                    values["position"] = token
+
+            score = values.get("score")
+            if score is not None and score >= 100:
+                rows.append(
+                    {
+                        "center_y": line["center_y"] / 2,
+                        "stats": {
+                            "kills": values.get("kills"),
+                            "assists": values.get("assists"),
+                            "deaths": values.get("deaths"),
+                            "score": score,
+                            "position": values.get("position"),
+                        },
+                    }
+                )
+
+    unique_rows = {}
+    for row in rows:
+        bucket = round(row["center_y"] / 20)
+        current = unique_rows.get(bucket)
+        if current is None or sum(v is not None for v in row["stats"].values()) > sum(
+            v is not None for v in current["stats"].values()
+        ):
+            unique_rows[bucket] = row
+
+    return sorted(unique_rows.values(), key=lambda row: row["center_y"])
+
+
+def _read_stats_sidecar(image_path):
+    directory = os.path.dirname(image_path)
+    filename = os.path.basename(image_path)
+    stem = os.path.splitext(filename)[0]
+    sidecar = os.path.join(directory, f"{stem}_STATS.JPG")
+    if not os.path.isfile(sidecar):
+        return []
+
+    stats_image = cv2.imread(sidecar)
+    if stats_image is None:
+        return []
+
+    gray = cv2.cvtColor(stats_image, cv2.COLOR_BGR2GRAY)
+    data = pytesseract.image_to_data(
+        gray,
+        config="--psm 6",
+        output_type=pytesseract.Output.DICT,
+    )
+    lines = _line_data(data)
+    rows = []
+    for line in sorted(lines.values(), key=lambda item: item["center_y"]):
+        numbers = [int(value) for value in re.findall(r"\d+", line["text"])]
+        if len(numbers) >= 5:
+            score, kills, assists, deaths = numbers[:4]
+            position = numbers[4]
+            if score >= 100:
+                rows.append(
+                    {
+                        "kills": kills,
+                        "assists": assists,
+                        "deaths": deaths,
+                        "score": score,
+                        "position": position,
+                    }
+                )
+    return rows
+
+
+def _extract_stats_for_name_band(image, name_line):
+    height, width = image.shape[:2]
+    name_y = name_line["center_y"]
+    band_height = max(24, int(height * 0.055))
+    top = max(0, int(name_y - band_height))
+    bottom = min(height, int(name_y + band_height))
+
+    right_crop = image[top:bottom, int(width * 0.55):width]
+    if right_crop.size == 0:
+        return None
+
+    right_crop = cv2.resize(
+        right_crop,
+        None,
+        fx=3.0,
+        fy=3.0,
+        interpolation=cv2.INTER_CUBIC,
+    )
+    crop_height, crop_width = right_crop.shape[:2]
+    column_ranges = {
+        "score": (0.30, 0.47),
+        "kills": (0.47, 0.57),
+        "assists": (0.57, 0.66),
+        "deaths": (0.66, 0.76),
+        "position": (0.76, 0.90),
+    }
+
+    column_values = {column: [] for column in column_ranges}
+    for variant in _preprocess_variants(right_crop).values():
+        for psm in ("6", "7", "11"):
+            data = pytesseract.image_to_data(
+                variant,
+                config=f"--psm {psm}",
+                output_type=pytesseract.Output.DICT,
+            )
+            for index, text in enumerate(data["text"]):
+                if float(data["conf"][index]) < 20:
+                    continue
+                value = _integer_token(text)
+                if value is None:
+                    continue
+
+                left = int(data["left"][index])
+                top_offset = int(data["top"][index])
+                ratio_x = (left + int(data["width"][index]) / 2) / crop_width
+                ratio_y = (top_offset + int(data["height"][index]) / 2) / crop_height
+                if not 0.20 <= ratio_y <= 0.80:
+                    continue
+
+                for column, (start, end) in column_ranges.items():
+                    if start <= ratio_x < end:
+                        column_values[column].append(value)
+
+    def choose(values, minimum=None, maximum=None):
+        valid = [
+            value for value in values
+            if (minimum is None or value >= minimum)
+            and (maximum is None or value <= maximum)
+        ]
+        if not valid:
+            return None
+        valid.sort()
+        return valid[len(valid) // 2]
+
+    score = choose(column_values["score"], 1000, 100000)
+    kills = choose(column_values["kills"], 0, 100)
+    assists = choose(column_values["assists"], 0, 100)
+    deaths = choose(column_values["deaths"], 0, 100)
+    position = choose(column_values["position"], 0, 100)
+
+    if score is None:
+        return None
+
+    return {
+        "kills": kills,
+        "assists": assists,
+        "deaths": deaths,
+        "score": score,
+        "position": position,
+    }
+
+
+def _extract_ordered_table_stats(image):
+    right_data = _read_right_stats_data(image)
+    data, lines = right_data
+
+    table_rows = []
+    for line in sorted(lines.values(), key=lambda item: item["center_y"]):
+        numbers = [
+            int(value)
+            for value in re.findall(r"\d+", line["text"])
+            if int(value) >= 0
+        ]
+
+        if not numbers:
+            continue
+
+        score_index = next(
+            (
+                index
+                for index, value in enumerate(numbers)
+                if 100 <= value <= 100000
+            ),
+            None,
+        )
+        if score_index is None:
+            continue
+
+        following = numbers[score_index + 1:]
+        if len(following) < 2:
+            continue
+
+        kills = following[0]
+        assists = following[1]
+        deaths = following[2] if len(following) >= 3 else 0
+        if kills > 100 or assists > 100 or deaths > 100:
+            continue
+
+        position = following[3] if len(following) >= 4 and following[3] <= 100 else None
+        table_rows.append(
+            {
+                "kills": kills,
+                "assists": assists,
+                "deaths": deaths,
+                "score": numbers[score_index],
+                "position": position,
+            }
+        )
+
+    return table_rows
+
+
+def _extract_score_rows(image):
+    score_rows = []
+    data = _read_text_data(image)
+    for index, text in enumerate(data["text"]):
+        if float(data["conf"][index]) < 20:
+            continue
+
+        value = _integer_token(text)
+        if value is None or value < 1000 or value > 100000:
+            continue
+
+        left = int(data["left"][index])
+        top = int(data["top"][index])
+        height = int(data["height"][index])
+        if left < 1250:
+            continue
+
+        score_rows.append(
+            {
+                "center_y": top + height / 2,
+                "score": value,
+            }
+        )
+
+    unique_rows = {}
+    for row in sorted(score_rows, key=lambda item: item["center_y"]):
+        bucket = round(row["center_y"] / 35)
+        existing = unique_rows.get(bucket)
+        if existing is None or row["score"] > existing["score"]:
+            unique_rows[bucket] = row
+
+    return [
+        {
+            "center_y": row["center_y"] / (1800 / image.shape[1]),
+            "score": row["score"],
+        }
+        for row in sorted(unique_rows.values(), key=lambda item: item["center_y"])
+    ]
+
+
 def extract_game_stats(image_path, expected_usernames):
     if not image_path or not os.path.isfile(image_path):
         return {}
@@ -253,20 +578,51 @@ def extract_game_stats(image_path, expected_usernames):
 
     data = _read_text_data(image)
     lines = _line_data(data)
+    name_coordinate_scale = 1800 / image.shape[1] if image.shape[1] < 1800 else 1.0
+    for line in lines.values():
+        line["left"] = int(line["left"] / name_coordinate_scale)
+        line["right"] = int(line["right"] / name_coordinate_scale)
+        line["top"] = int(line["top"] / name_coordinate_scale)
+        line["bottom"] = int(line["bottom"] / name_coordinate_scale)
+        line["center_y"] = line["center_y"] / name_coordinate_scale
+    original_username_matches = _match_usernames(lines, expected_usernames)
+
+    height, width = image.shape[:2]
+    name_crop = (0, 0, int(width * 0.55), height)
+    left, top, right, bottom = name_crop
+    name_source = image[top:bottom, left:right]
+    for variant_name, variant in list(_preprocess_variants(name_source).items())[:3]:
+        enlarged = cv2.resize(
+            variant,
+            None,
+            fx=2.0,
+            fy=2.0,
+            interpolation=cv2.INTER_CUBIC,
+        )
+        variant_data = pytesseract.image_to_data(
+            enlarged,
+            config="--psm 11",
+            output_type=pytesseract.Output.DICT,
+        )
+        variant_lines = _line_data(variant_data)
+        for line_index, line in enumerate(variant_lines.values()):
+            normalized_line = dict(line)
+            normalized_line["left"] = int(line["left"] / 2)
+            normalized_line["right"] = int(line["right"] / 2)
+            normalized_line["top"] = int(line["top"] / 2)
+            normalized_line["bottom"] = int(line["bottom"] / 2)
+            normalized_line["center_y"] = line["center_y"] / 2
+            lines[(variant_name, line_index, id(normalized_line))] = normalized_line
+
     original_data = _read_original_text_data(image)
     original_lines = _line_data(original_data)
-    coordinate_scale = 1800 / image.shape[1] if image.shape[1] < 1800 else 1.0
     for line_index, line in enumerate(original_lines.values()):
         normalized_line = dict(line)
-        normalized_line["left"] = int(line["left"] * coordinate_scale)
-        normalized_line["right"] = int(line["right"] * coordinate_scale)
-        normalized_line["top"] = int(line["top"] * coordinate_scale)
-        normalized_line["bottom"] = int(line["bottom"] * coordinate_scale)
-        normalized_line["center_y"] = line["center_y"] * coordinate_scale
         lines[(line_index, -1, -1)] = normalized_line
     username_matches = _match_usernames(lines, expected_usernames)
     right_data = _read_right_stats_data(image)
     right_lines = right_data[1]
+    sidecar_rows = _read_stats_sidecar(image_path)
 
     extracted = {}
     ocr_width = max(
@@ -277,10 +633,25 @@ def extract_game_stats(image_path, expected_usernames):
         ),
         default=image.shape[1],
     )
-    for username, line in username_matches.items():
-        stats = _stats_from_right_region(image, right_data, right_lines, line)
+    ordered_matches = sorted(
+        username_matches.items(),
+        key=lambda item: item[1]["center_y"],
+    )
+    score_rows = _extract_score_rows(image)
+    for row_index, (username, line) in enumerate(ordered_matches):
+        stats = None
+        if stats is None:
+            stats = _extract_stats_for_name_band(image, line)
+            if stats is None:
+                stats = _stats_from_right_region(image, right_data, right_lines, line)
         if stats is None:
             stats = _stats_on_row(data, line, ocr_width)
+        if stats and score_rows:
+            nearest_score = min(
+                score_rows,
+                key=lambda row: abs(row["center_y"] - line["center_y"]),
+            )
+            stats["score"] = nearest_score["score"]
         if stats:
             extracted[username] = stats
     return extracted

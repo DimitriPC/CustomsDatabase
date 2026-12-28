@@ -43,3 +43,33 @@ def test_extract_canal_scoreboard():
     stats = extract_game_stats(image_path, names)
 
     assert stats
+
+
+def test_extract_clubhouse_dim_names():
+    image_path = "HelloFlask/static/uploads/2/IMG_4002.JPG"
+    names = [
+        "Mickimbert",
+        "lolo_2727",
+        "iLuvUrSister777",
+        "Pedrinho_3747",
+        "GlgrosQ007",
+        "Bxuynel7",
+        "closebasilik37",
+        "Mochillla",
+        "youprol015",
+        "klok0674",
+    ]
+
+    stats = extract_game_stats(image_path, names)
+
+    assert len(stats) == 10
+    assert stats["Mickimbert"]["score"] == 4165
+    assert stats["lolo_2727"]["score"] == 3815
+    assert stats["iLuvUrSister777"]["score"] == 3814
+    assert stats["Pedrinho_3747"]["score"] == 3315
+    assert stats["GlgrosQ007"]["score"] == 3240
+    assert stats["Bxuynel7"]["score"] == 1840
+    assert stats["closebasilik37"]["score"] == 1700
+    assert stats["Mochillla"]["score"] == 1510
+    assert stats["youprol015"]["score"] == 1370
+    assert stats["klok0674"]["score"] == 1285
