@@ -80,6 +80,20 @@ def setup_stats(setup_game, test):
 # code 200: render_template code 302: redirect
 
 class TestAddMatch:
+    def test_admin_can_swap_match_sides(self, logged_in_client, setup_match, test_users):
+        test_users[0].is_admin = True
+        db.session.commit()
+        home = next(team for team in setup_match.match_teams if team.side == TeamSide.HOME)
+        away = next(team for team in setup_match.match_teams if team.side == TeamSide.AWAY)
+
+        response = logged_in_client.post(
+            f"/match/{setup_match.match_id}/swap-sides"
+        )
+
+        assert response.status_code == 302
+        assert db.session.get(MatchTeam, home.match_team_id).side == TeamSide.AWAY
+        assert db.session.get(MatchTeam, away.match_team_id).side == TeamSide.HOME
+
     def test_add_match_page_has_searchable_registered_players(self, logged_in_client, test_users):
         response = logged_in_client.get("/add-match")
         page = response.get_data(as_text=True)
@@ -193,6 +207,22 @@ class TestAddMatch:
         assert response.status_code == 400
 
 class TestAddGame:
+    def test_admin_can_swap_game_sides(self, logged_in_client, setup_game, test_users):
+        test_users[0].is_admin = True
+        db.session.commit()
+        original_home = setup_game.home_team_id
+        original_away = setup_game.away_team_id
+
+        response = logged_in_client.post(
+            f"/game/{setup_game.game_id}/swap-sides"
+        )
+
+        assert response.status_code == 302
+        assert setup_game.home_team_id == original_away
+        assert setup_game.away_team_id == original_home
+        assert setup_game.score_home_team == 2
+        assert setup_game.score_away_team == 4
+
     def test_add_game_page(self, logged_in_client, setup_match):
         match = setup_match
         match_id = match.match_id
@@ -245,6 +275,7 @@ class TestAddGame:
         assert len(calls) == 1
         game = Game.query.filter_by(match_id=match.match_id).first()
         assert game.ocr_stats_cache == {"validName1": {"kills": 10}}
+        assert game.ocr_status == "complete"
 
     def test_add_game_no_photo(self, logged_in_client, setup_match):
         match = setup_match

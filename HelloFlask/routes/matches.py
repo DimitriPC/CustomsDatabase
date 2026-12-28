@@ -6,8 +6,37 @@ from werkzeug.utils import secure_filename
 import os
 from flask import current_app
 from ocr import extract_game_stats
+import threading
 
 matches_bp = Blueprint('matches', __name__)
+
+
+def start_game_ocr(app, game_id):
+    def run():
+        with app.app_context():
+            game = db.session.get(Game, game_id)
+            if game is None or not game.photo_url:
+                return
+
+            try:
+                photo_path = os.path.join(app.static_folder, 'uploads', game.photo_url)
+                expected_usernames = [
+                    participant.display_name
+                    for participant in game.home_team.participants
+                    + game.away_team.participants
+                ]
+                result = extract_game_stats(photo_path, expected_usernames)
+                game.ocr_stats_cache = result
+                game.ocr_status = 'complete'
+            except Exception:
+                app.logger.exception("Game OCR failed for game %s", game_id)
+                game.ocr_status = 'failed'
+            db.session.commit()
+
+    if app.config.get("TESTING"):
+        run()
+    else:
+        threading.Thread(target=run, daemon=True).start()
 
 
 def create_match_participant(match_team_id, player_name):
@@ -125,17 +154,9 @@ def addGame(matchId):
         db.session.commit()
 
         if db_path:
-            photo_path = os.path.join(current_app.static_folder, 'uploads', db_path)
-            expected_usernames = [
-                participant.display_name
-                for participant in new_game.home_team.participants
-                + new_game.away_team.participants
-            ]
-            new_game.ocr_stats_cache = extract_game_stats(
-                photo_path,
-                expected_usernames
-            )
+            new_game.ocr_status = 'processing'
             db.session.commit()
+            start_game_ocr(current_app._get_current_object(), new_game.game_id)
 
         if scores_missing:
             response = make_response("score missing", 302)
@@ -322,15 +343,6 @@ def enter_stats(gameId):
         return redirect(url_for('matches.games', matchId=game.match_id))
 
     ocr_stats = game.ocr_stats_cache or {}
-    if game.photo_url and game.ocr_stats_cache is None:
-        photo_path = os.path.join(current_app.static_folder, 'uploads', game.photo_url)
-        expected_usernames = [
-            participant.display_name
-            for participant in game.home_team.participants + game.away_team.participants
-        ]
-        ocr_stats = extract_game_stats(photo_path, expected_usernames)
-        game.ocr_stats_cache = ocr_stats
-        db.session.commit()
 
     return render_template('gameStats.html', game=game, ocr_stats=ocr_stats)
 

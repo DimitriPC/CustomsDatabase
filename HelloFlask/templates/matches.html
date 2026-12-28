@@ -400,6 +400,8 @@
             {% set ongoing = matches | selectattr('status', 'equalto', 'ongoing') | list %}
             {% if ongoing %}
             {% for match in ongoing %}
+            {% set home = match.match_teams | selectattr('side.value', 'equalto', 'home') | first | default(none) %}
+            {% set away = match.match_teams | selectattr('side.value', 'equalto', 'away') | first | default(none) %}
             <div class="match-card" onclick="window.location='{{ url_for('matches.games', matchId=match.match_id) }}'">
                 <div class="match-top">
                     <div>
@@ -410,16 +412,16 @@
                 <div class="match-score">
                     <div class="team-block">
                         <span class="team-dot team1-dot"></span>
-                        <span class="team-name"> Team {{  match.match_teams[0].participants[0].display_name  }} </span>
+                        <span class="team-name"> Team {{  home.participants[0].display_name  }} </span>
                     </div>
                     <div class="score-display">
-                        <span class="score-num tbd"> {{ match.match_teams[0].score }} </span>
+                        <span class="score-num tbd"> {{ home.score }} </span>
                         <span class="score-sep">:</span>
-                        <span class="score-num tbd"> {{ match.match_teams[1].score }} </span>
+                        <span class="score-num tbd"> {{ away.score }} </span>
                     </div>
                     <div class="team-block right">
                         <span class="team-dot team2-dot"></span>
-                        <span class="team-name"> Team {{  match.match_teams[1].participants[0].display_name  }} </span>
+                        <span class="team-name"> Team {{  away.participants[0].display_name  }} </span>
                     </div>
                 </div>
                 {% if current_user.is_admin %}

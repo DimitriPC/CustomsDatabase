@@ -101,6 +101,7 @@ class Game(db.Model):
     photo_url: Mapped[str | None]
     stats_locked: Mapped[bool] = mapped_column(default=False, server_default='false', nullable=False)
     ocr_stats_cache: Mapped[dict | None] = mapped_column(db.JSON, nullable=True)
+    ocr_status: Mapped[str] = mapped_column(db.String(20), default='pending', server_default='pending', nullable=False)
 
     match_id: Mapped[int] = mapped_column(ForeignKey("match.match_id"), nullable=False)
 

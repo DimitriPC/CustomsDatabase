@@ -401,6 +401,39 @@ td.center {
     </div>
     {% endif %}
 
+    {% if game.photo_url %}
+    <div class="lock-banner">
+        <strong>
+            {% if game.ocr_status == 'processing' %}
+                OCR processing...
+            {% elif game.ocr_status == 'failed' %}
+                OCR failed
+            {% elif game.ocr_status == 'complete' %}
+                OCR suggestions ready
+            {% else %}
+                OCR pending
+            {% endif %}
+        </strong>
+        {% if current_user.is_admin %}
+        <div style="display:flex; gap:8px;">
+            <form method="POST" action="{{ url_for('admin.retry_game_ocr', game_id=game.game_id) }}">
+                <button type="submit" class="lock-btn">Retry OCR</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.swap_game_sides', game_id=game.game_id) }}">
+                <button type="submit" class="lock-btn">Swap Home/Away</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% elif current_user.is_admin %}
+    <div class="lock-banner">
+        <strong>No photo to run OCR</strong>
+        <form method="POST" action="{{ url_for('admin.swap_game_sides', game_id=game.game_id) }}">
+            <button type="submit" class="lock-btn">Swap Home/Away</button>
+        </form>
+    </div>
+    {% endif %}
+
     <header>
         <h1>Game Stats</h1>
         <div class="game-meta">

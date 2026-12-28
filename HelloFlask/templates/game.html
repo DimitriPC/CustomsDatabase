@@ -531,6 +531,13 @@ header {
     </div>
 
     {% if current_user.is_admin %}
+    <div class="score-banner" style="padding:14px 18px; margin-bottom:16px;">
+        <strong style="color:var(--muted);">Admin - Match and game sides</strong>
+        <form method="POST" action="{{ url_for('admin.swap_match_sides', match_id=match.match_id) }}" style="margin-left:auto;">
+            <button type="submit" class="complete-btn" style="padding:8px 16px;">Swap Match Home/Away</button>
+        </form>
+    </div>
+
     {% set unregistered = namespace(items=[]) %}
     {% for team in match.match_teams %}
         {% for participant in team.participants %}
@@ -609,6 +616,11 @@ header {
                     <a href="{{ url_for('matches.enter_stats', gameId=game.game_id) }}" class="stats-link">
                         📊 Enter Stats ›
                     </a>
+                    {% if current_user.is_admin %}
+                    <form method="POST" action="{{ url_for('admin.swap_game_sides', game_id=game.game_id) }}" style="margin-left:auto;">
+                        <button type="submit" class="delete-game-btn" title="Swap home and away sides">⇄</button>
+                    </form>
+                    {% endif %}
                     <button class="delete-game-btn"
                             onclick="event.stopPropagation(); document.getElementById('deleteForm').action='{{ url_for('admin.delete_game', game_id=game.game_id) }}'; document.getElementById('deleteModal').style.display='flex';">
                         🗑️
