@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template
 from flask import render_template, url_for, redirect, request, flash, abort, current_app
-from HelloFlask.models import *
+from HelloFlask.extensions import db
+from HelloFlask.models import Game, Match, MatchParticipant, TeamSide, User
 from flask_login import login_required, current_user
 from flask_bcrypt import bcrypt
 

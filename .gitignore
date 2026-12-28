@@ -6,6 +6,10 @@ __pycache__/
 .Python
 *.egg-info/
 build/
+dist/
+node_modules/
+static/dist/
+__pypackages__/
 
 # Environment
 .env

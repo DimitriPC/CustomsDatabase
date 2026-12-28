@@ -1,5 +1,15 @@
 from flask import Blueprint, render_template
-from HelloFlask.models import *
+from datetime import datetime
+from HelloFlask.extensions import db
+from HelloFlask.models import (
+    Game,
+    GameParticipantStats,
+    Match,
+    MatchParticipant,
+    MatchTeam,
+    TeamSide,
+    User,
+)
 from flask_login import login_required, current_user
 from flask import render_template, url_for, redirect, request, abort, make_response
 from werkzeug.utils import secure_filename

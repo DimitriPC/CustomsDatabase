@@ -1,6 +1,8 @@
 ﻿from flask import Blueprint, render_template
 from flask import render_template, url_for, redirect, request, session, flash, abort
-from HelloFlask.models import *
+from HelloFlask.extensions import db
+from HelloFlask.models import User
+from sqlalchemy import select
 from flask_bcrypt import bcrypt
 from flask_login import login_user, logout_user
 import re

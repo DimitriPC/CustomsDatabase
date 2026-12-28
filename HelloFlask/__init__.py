@@ -1,30 +1,11 @@
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager
 from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
-import os
 
-db = SQLAlchemy()   # create db object (no app yet)
-login_manager = LoginManager()
+from flask_migrate import Migrate
 
-# ------------------------- 
-# Config classes 
-# ------------------------- 
-class Config: 
- SECRET_KEY = "dev" 
- 
- SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL")
- 
- SQLALCHEMY_TRACK_MODIFICATIONS = False 
- 
-class TestConfig: 
- TESTING = True 
- SECRET_KEY = "test" 
-
- SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:" 
- 
- SQLALCHEMY_TRACK_MODIFICATIONS = False
+from .config import Config, TestConfig
+from .extensions import bcrypt, db, login_manager
 
 
 def create_app(config_class=Config):
@@ -40,6 +21,8 @@ def create_app(config_class=Config):
 
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
+
+    Migrate(app, db)
 
     from .routes.matches import matches_bp
     from .routes.users import users_bp
