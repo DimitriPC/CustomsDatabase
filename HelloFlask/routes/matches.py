@@ -9,6 +9,24 @@ from ocr import extract_game_stats
 
 matches_bp = Blueprint('matches', __name__)
 
+
+def create_match_participant(match_team_id, player_name):
+    if player_name.isdigit():
+        user = db.session.get(User, int(player_name))
+    else:
+        user = db.session.execute(
+            db.select(User).where(db.func.lower(User.username) == player_name.lower())
+        ).scalar_one_or_none()
+
+    if user:
+        return MatchParticipant(match_team_id=match_team_id, user_id=user.user_id)
+
+    return MatchParticipant(
+        match_team_id=match_team_id,
+        unregistered_name=player_name
+    )
+
+
 @matches_bp.route('/matches', methods=['GET'])
 @login_required
 def matches():
@@ -19,8 +37,11 @@ def matches():
 @login_required
 def games(matchId):
     match = db.session.get(Match, matchId)
-    
-    return render_template("game.html", match=match) if match else abort(400, "Match not found")
+    if match is None:
+        abort(400, "Match not found")
+
+    users = User.query.order_by(User.username).all() if current_user.is_admin else []
+    return render_template("game.html", match=match, users=users)
 
 #admin route
 @matches_bp.route('/addGame/<int:matchId>', methods=['GET', 'POST'])
@@ -130,7 +151,13 @@ def add_match():
 
         date_match_raw = request.form.get('date_match')
         try:
-            date_match = datetime.strptime(date_match_raw, "%Y-%m-%dT%H:%M") if date_match_raw else None
+            if date_match_raw:
+                try:
+                    date_match = datetime.strptime(date_match_raw, "%Y-%m-%d")
+                except ValueError:
+                    date_match = datetime.strptime(date_match_raw, "%Y-%m-%dT%H:%M")
+            else:
+                date_match = None
         except ValueError:
             abort(400, "Invalid date format")
 
@@ -139,7 +166,7 @@ def add_match():
 
         new_match = Match(
             creator=creator,
-            date_match=request.form.get('date_match'),
+            date_match=date_match,
             status=status,
             first_to=first_to,
             description=request.form.get('description') or None
@@ -155,20 +182,18 @@ def add_match():
 
         # 3. Create participants for each team
         for i in range(1, 6):
-            player_id = request.form.get(f'team1_player_{i}')
-            if player_id:
-                db.session.add(MatchParticipant(
-                    match_team_id=team1.match_team_id,
-                    user_id=int(player_id)
-                ))
+            player_name = request.form.get(f'team1_player_{i}', '').strip()
+            if player_name:
+                participant = create_match_participant(team1.match_team_id, player_name)
+                if participant:
+                    db.session.add(participant)
 
         for i in range(1, 6):
-            player_id = request.form.get(f'team2_player_{i}')
-            if player_id:
-                db.session.add(MatchParticipant(
-                    match_team_id=team2.match_team_id,
-                    user_id=int(player_id)
-                ))
+            player_name = request.form.get(f'team2_player_{i}', '').strip()
+            if player_name:
+                participant = create_match_participant(team2.match_team_id, player_name)
+                if participant:
+                    db.session.add(participant)
 
         db.session.commit()
         return redirect(url_for('matches.add_match'))  # or wherever
@@ -257,7 +282,7 @@ def enter_stats(gameId):
     if game.photo_url:
         photo_path = os.path.join(current_app.static_folder, 'uploads', game.photo_url)
         expected_usernames = [
-            participant.user.username
+            participant.display_name
             for participant in game.home_team.participants + game.away_team.participants
         ]
         ocr_stats = extract_game_stats(photo_path, expected_usernames)

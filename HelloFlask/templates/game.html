@@ -512,7 +512,7 @@ header {
     <div class="score-banner">
         <div class="banner-team">
             <span class="banner-team-label">Home</span>
-            <span class="banner-team-name">Team {{ home.participants[0].user.username }}</span>
+            <span class="banner-team-name">Team {{ home.participants[0].display_name }}</span>
         </div>
         <div class="banner-score">
 
@@ -526,9 +526,40 @@ header {
         </div>
         <div class="banner-team right">
             <span class="banner-team-label">Away</span>
-            <span class="banner-team-name">Team {{ away.participants[0].user.username }}</span>
+            <span class="banner-team-name">Team {{ away.participants[0].display_name }}</span>
         </div>
     </div>
+
+    {% if current_user.is_admin %}
+    {% set unregistered = namespace(items=[]) %}
+    {% for team in match.match_teams %}
+        {% for participant in team.participants %}
+            {% if not participant.user_id %}
+                {% set _ = unregistered.items.append(participant) %}
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+
+    {% if unregistered.items %}
+    <div class="score-banner" style="flex-direction: column; align-items: stretch;">
+        <span class="banner-team-label">Admin - Link unregistered players</span>
+        {% for participant in unregistered.items %}
+        <form method="POST"
+              action="{{ url_for('admin.link_match_participant', participant_id=participant.match_participant_id) }}"
+              style="display:flex; gap:10px; align-items:center;">
+            <strong style="min-width:180px;">{{ participant.display_name }}</strong>
+            <select name="user_id" required style="flex:1; padding:8px;">
+                <option value="">Select registered account</option>
+                {% for user in users | sort(attribute='username') %}
+                <option value="{{ user.user_id }}">{{ user.username }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="complete-btn" style="padding:8px 16px;">Link</button>
+        </form>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
 
     {# ── Games ── #}
     <div class="section-title">

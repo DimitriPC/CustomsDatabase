@@ -410,31 +410,31 @@ td.center {
                             <td>
                                 <div class="player-cell">
                                     <div class="player-avatar">
-                                        {{ participant.user.username[:2] }}
+                                        {{ participant.display_name[:2] }}
                                     </div>
-                                    <span class="player-name">{{ participant.user.username }}</span>
+                                    <span class="player-name">{{ participant.display_name }}</span>
                                 </div>
                                 <input type="hidden" name="home_participant_{{ loop.index }}_id" value="{{ participant.match_participant_id }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_kills" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('kills', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('kills', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_assists" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('assists', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('assists', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_deaths" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('deaths', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('deaths', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="home_{{ loop.index }}_score" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('score', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="text" class="pos-select" name="home_{{ loop.index }}_position" placeholder="e.g. IQ"
-                                       value="{{ participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('position', '') if ocr_stats else '') }}">
+                                       value="{{ (participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('position') or '')) or '' }}">
                             </td>
                         </tr>
                         {% endfor %}
@@ -468,31 +468,31 @@ td.center {
                             <td>
                                 <div class="player-cell">
                                     <div class="player-avatar">
-                                        {{ participant.user.username[:2] }}
+                                        {{ participant.display_name[:2] }}
                                     </div>
-                                    <span class="player-name">{{ participant.user.username }}</span>
+                                    <span class="player-name">{{ participant.display_name }}</span>
                                 </div>
                                 <input type="hidden" name="away_participant_{{ loop.index }}_id" value="{{ participant.match_participant_id }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_kills" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('kills', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].kills if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('kills', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_assists" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('assists', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].assists if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('assists', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_deaths" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('deaths', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].deaths if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('deaths', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="number" class="stat-input" name="away_{{ loop.index }}_score" min="0" placeholder="0"
-                                       value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('score', '') if ocr_stats else '') }}">
+                                       value="{{ participant.game_stats[0].score if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('score', '') if ocr_stats else '') }}">
                             </td>
                             <td class="center">
                                 <input type="text" class="pos-select" name="away_{{ loop.index }}_position" placeholder="e.g. IQ"
-                                       value="{{ participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.user.username, {}).get('position', '') if ocr_stats else '') }}">
+                                       value="{{ (participant.game_stats[0].position if participant.game_stats else (ocr_stats.get(participant.display_name, {}).get('position') or '')) or '' }}">
                             </td>
                         </tr>
                         {% endfor %}

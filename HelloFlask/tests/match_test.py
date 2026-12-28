@@ -80,6 +80,43 @@ def setup_stats(setup_game, test):
 # code 200: render_template code 302: redirect
 
 class TestAddMatch:
+    def test_add_match_accepts_unregistered_username(self, logged_in_client):
+        response = logged_in_client.post("/add-match", data={
+            "date_match": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "status": "ongoing",
+            "first_to": "3",
+            "description": "Unregistered player test",
+            "team1_player_1": "GhostPlayer",
+            "team2_player_1": "validUsername1",
+        })
+
+        assert response.status_code == 302
+        match = Match.query.filter_by(description="Unregistered player test").first()
+        assert match is not None
+        home_participant = match.match_teams[0].participants[0]
+        assert home_participant.user_id is None
+        assert home_participant.unregistered_name == "GhostPlayer"
+        assert home_participant.display_name == "GhostPlayer"
+
+    def test_admin_can_link_unregistered_participant(self, logged_in_client, setup_match, test_users):
+        setup_match.match_teams[0].participants[0].user_id = None
+        setup_match.match_teams[0].participants[0].unregistered_name = "GhostPlayer"
+        db.session.commit()
+
+        test_users[0].is_admin = True
+        db.session.commit()
+        participant_id = setup_match.match_teams[0].participants[0].match_participant_id
+
+        response = logged_in_client.post(
+            f"/match-participant/{participant_id}/link",
+            data={"user_id": test_users[1].user_id}
+        )
+
+        assert response.status_code == 302
+        participant = db.session.get(MatchParticipant, participant_id)
+        assert participant.user_id == test_users[1].user_id
+        assert participant.unregistered_name is None
+
     def test_all_matches_page(self, client, test_users):
         client.post("/login", data={
             "name": "validName1",

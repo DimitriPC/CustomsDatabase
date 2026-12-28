@@ -1,11 +1,39 @@
 from flask import Blueprint, render_template
-from flask import render_template, url_for, redirect, request, flash
+from flask import render_template, url_for, redirect, request, flash, abort
 from HelloFlask.models import *
-from flask_login import login_required
+from flask_login import login_required, current_user
 from flask_bcrypt import bcrypt
 
 
 admin_bp = Blueprint('admin', __name__)
+
+
+@admin_bp.route('/match-participant/<int:participant_id>/link', methods=['POST'])
+@login_required
+def link_match_participant(participant_id):
+    if not current_user.is_admin:
+        abort(403)
+
+    participant = db.session.get(MatchParticipant, participant_id)
+    if participant is None:
+        abort(404, "Match participant not found")
+
+    user_id = request.form.get('user_id')
+    if not user_id:
+        abort(400, "User is required")
+
+    user = db.session.get(User, int(user_id))
+    if user is None:
+        abort(404, "User not found")
+
+    participant.user_id = user.user_id
+    participant.unregistered_name = None
+    db.session.commit()
+
+    return redirect(url_for(
+        'matches.games',
+        matchId=participant.match_team.match_id
+    ))
 
 @admin_bp.route('/match/<int:match_id>/delete', methods=['POST'])
 def delete_match(match_id):  

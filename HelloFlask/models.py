@@ -130,11 +130,18 @@ class MatchParticipant(db.Model):
 
     match_participant_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     match_team_id: Mapped[int] = mapped_column(ForeignKey("team.match_team_id"), nullable=False)
-    user_id: Mapped[int] = mapped_column(ForeignKey("user.user_id"), nullable=False)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("user.user_id"), nullable=True)
+    unregistered_name: Mapped[str | None] = mapped_column(db.String(255), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="player_match_participations")
     match_team: Mapped["MatchTeam"] = relationship(back_populates="participants")
     game_stats: Mapped[List["GameParticipantStats"]] = relationship(cascade='all, delete-orphan', back_populates="match_participant")
+
+    @property
+    def display_name(self):
+        if self.user:
+            return self.user.username
+        return self.unregistered_name or "Unregistered player"
 
 class GameParticipantStats(db.Model):
     __tablename__ = "game_participant_stats"

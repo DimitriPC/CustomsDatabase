@@ -68,6 +68,8 @@ def update_all_ratings():
         away_participants = [p for p in game.away_team.participants]
         if not home_participants or not away_participants:
             continue
+        if any(p.user_id is None for p in home_participants + away_participants):
+            continue
 
         # use user_map to get current in-memory mu/sigma
         home_ratings = {
