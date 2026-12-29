@@ -368,6 +368,48 @@
     background: var(--accent-dim);
     color: #fff;
 }
+
+.season-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.season-controls form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.season-select,
+.season-input {
+    height: 38px;
+    border: 1px solid var(--accent-dim);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.82rem;
+    outline: none;
+}
+
+.season-select {
+    min-width: 180px;
+    padding: 0 34px 0 12px;
+    cursor: pointer;
+}
+
+.season-input {
+    width: 180px;
+    padding: 0 12px;
+}
+
+.season-select:focus,
+.season-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+}
 {% endblock %}
 {% block content %}
 <div class="page">
@@ -393,9 +435,9 @@
     </header>
 
     {% if current_user.is_authenticated and current_user.is_admin %}
-    <div style="display:flex; gap:12px; margin-bottom:24px;">
+    <div class="season-controls">
         <form method="GET" action="{{ url_for('users.ranking') }}">
-            <select name="season" onchange="this.form.submit()">
+            <select class="season-select" name="season" aria-label="Select season" onchange="this.form.submit()">
                 {% for available in seasons %}
                 <option value="{{ available.season_id }}" {% if season and available.season_id == season.season_id %}selected{% endif %}>
                     {{ available.name }}
@@ -404,13 +446,13 @@
             </select>
         </form>
         <form method="POST" action="{{ url_for('admin.start_season') }}">
-            <input type="text" name="name" placeholder="New season name" required>
+            <input class="season-input" type="text" name="name" placeholder="New season name" required>
             <button type="submit" class="refresh-btn">START NEW SEASON</button>
         </form>
     </div>
     {% elif seasons|length > 1 %}
-    <form method="GET" action="{{ url_for('users.ranking') }}" style="margin-bottom:24px;">
-        <select name="season" onchange="this.form.submit()">
+    <form class="season-controls" method="GET" action="{{ url_for('users.ranking') }}">
+        <select class="season-select" name="season" aria-label="Select season" onchange="this.form.submit()">
             {% for available in seasons %}
             <option value="{{ available.season_id }}" {% if season and available.season_id == season.season_id %}selected{% endif %}>
                 {{ available.name }}

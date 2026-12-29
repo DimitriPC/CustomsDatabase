@@ -68,6 +68,13 @@ def upgrade():
             is_active=True,
         )
     )
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute(sa.text(
+            "SELECT setval("
+            "pg_get_serial_sequence('season', 'season_id'), "
+            "COALESCE((SELECT MAX(season_id) FROM season), 1), true"
+            ")"
+        ))
     op.execute(sa.text("UPDATE match SET season_id = 1"))
 
     user = sa.table(
