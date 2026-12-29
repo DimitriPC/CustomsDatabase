@@ -115,6 +115,9 @@ class TestAddMatch:
         assert "as placeholder" in page
         assert "registeredPlayers" in page
         assert "validUsername1" in page
+        assert "event.key === 'ArrowDown'" in page
+        assert "event.key === 'Enter'" in page
+        assert "event.key === 'Tab'" in page
 
     def test_add_match_accepts_unregistered_username(self, logged_in_client):
         response = logged_in_client.post("/add-match", data={

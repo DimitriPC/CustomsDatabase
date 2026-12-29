@@ -204,7 +204,8 @@ input:focus {
 }
 
 .player-option:hover,
-.player-option:focus {
+.player-option:focus,
+.player-option.active {
     background: var(--surface2);
     color: var(--accent);
 }
@@ -301,14 +302,6 @@ input:focus {
 </form>
 
     <script>
-    const matchForm = document.querySelector('form[action="{{ url_for("matches.add_match") }}"]');
-    matchForm.addEventListener('keydown', function(event) {
-        if (event.key === 'Enter' &&
-            event.target.matches('input[type="text"], input[type="number"], input[type="date"]')) {
-            event.preventDefault();
-        }
-    });
-
     const registeredPlayers = [
         {% for player in players | sort(attribute='username') %}
         { id: {{ player.user_id }}, name: {{ player.username | tojson }} },
@@ -319,9 +312,34 @@ input:focus {
         const input = picker.querySelector('.player-select');
         const hidden = picker.querySelector('input[type="hidden"]');
         const options = picker.querySelector('.player-options');
+        let activeIndex = -1;
 
         function closeOptions() {
             options.classList.remove('open');
+            activeIndex = -1;
+        }
+
+        function updateActiveOption() {
+            const buttons = Array.from(options.querySelectorAll('.player-option'));
+            buttons.forEach(function(button, index) {
+                const active = index === activeIndex;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            if (activeIndex >= 0 && buttons[activeIndex]) {
+                buttons[activeIndex].scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        function selectPlayer(player) {
+            input.value = player.name;
+            hidden.value = player.id;
+            closeOptions();
+        }
+
+        function selectPlaceholder() {
+            hidden.value = '';
+            closeOptions();
         }
 
         function renderOptions() {
@@ -331,17 +349,18 @@ input:focus {
             });
 
             options.replaceChildren();
+            activeIndex = -1;
 
             matches.forEach(function(player) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'player-option';
                 button.textContent = player.name;
+                button.dataset.playerId = player.id;
+                button.setAttribute('role', 'option');
                 button.addEventListener('mousedown', function(event) {
                     event.preventDefault();
-                    input.value = player.name;
-                    hidden.value = player.id;
-                    closeOptions();
+                    selectPlayer(player);
                 });
                 options.appendChild(button);
             });
@@ -351,15 +370,17 @@ input:focus {
                 placeholder.type = 'button';
                 placeholder.className = 'player-option placeholder';
                 placeholder.textContent = 'Add "' + input.value.trim() + '" as placeholder';
+                placeholder.dataset.placeholder = 'true';
+                placeholder.setAttribute('role', 'option');
                 placeholder.addEventListener('mousedown', function(event) {
                     event.preventDefault();
-                    hidden.value = '';
-                    closeOptions();
+                    selectPlaceholder();
                 });
                 options.appendChild(placeholder);
             }
 
             options.classList.add('open');
+            updateActiveOption();
         }
 
         input.addEventListener('input', function() {
@@ -367,6 +388,64 @@ input:focus {
             renderOptions();
         });
         input.addEventListener('focus', renderOptions);
+        input.setAttribute('aria-haspopup', 'listbox');
+        input.setAttribute('aria-autocomplete', 'list');
+        options.setAttribute('aria-label', 'Player choices');
+
+        input.addEventListener('keydown', function(event) {
+            const buttons = Array.from(options.querySelectorAll('.player-option'));
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                if (!options.classList.contains('open')) {
+                    renderOptions();
+                }
+                if (buttons.length > 0) {
+                    activeIndex = activeIndex >= buttons.length - 1 ? 0 : activeIndex + 1;
+                    updateActiveOption();
+                }
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                if (!options.classList.contains('open')) {
+                    renderOptions();
+                }
+                if (buttons.length > 0) {
+                    activeIndex = activeIndex <= 0 ? buttons.length - 1 : activeIndex - 1;
+                    updateActiveOption();
+                }
+            } else if (event.key === 'Enter') {
+                if (options.classList.contains('open') && buttons.length > 0) {
+                    event.preventDefault();
+                    let selectedIndex = activeIndex;
+                    if (selectedIndex < 0) {
+                        const query = input.value.trim().toLowerCase();
+                        selectedIndex = buttons.findIndex(function(button) {
+                            return button.textContent.toLowerCase() === query;
+                        });
+                        if (selectedIndex < 0) {
+                            selectedIndex = 0;
+                        }
+                    }
+
+                    const selected = buttons[selectedIndex];
+                    if (selected.dataset.placeholder === 'true') {
+                        selectPlaceholder();
+                    } else {
+                        const player = registeredPlayers.find(function(candidate) {
+                            return String(candidate.id) === selected.dataset.playerId;
+                        });
+                        if (player) {
+                            selectPlayer(player);
+                        }
+                    }
+                }
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                closeOptions();
+            } else if (event.key === 'Tab') {
+                closeOptions();
+            }
+        });
 
         document.addEventListener('mousedown', function(event) {
             if (!picker.contains(event.target)) {
