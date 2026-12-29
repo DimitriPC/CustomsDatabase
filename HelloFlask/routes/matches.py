@@ -241,7 +241,7 @@ def add_match():
         first_to = request.form.get('first_to')
         creator = current_user.user_id
 
-        if not status or not first_to or not creator:
+        if status not in ('ongoing', 'completed') or not first_to or not creator:
             abort(400, "Missing required fields")
 
         try:

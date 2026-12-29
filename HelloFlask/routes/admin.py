@@ -180,8 +180,15 @@ def link_match_participant(participant_id):
     ))
 
 @admin_bp.route('/match/<int:match_id>/delete', methods=['POST'])
+@login_required
 def delete_match(match_id):  
+    if not current_user.is_admin:
+        abort(403)
+
     match = db.session.get(Match, match_id)
+    if match is None:
+        abort(404, "Match not found")
+
     db.session.delete(match)
     db.session.commit()
     return redirect(url_for('matches.matches'))

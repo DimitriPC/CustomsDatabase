@@ -189,6 +189,20 @@ class TestAddMatch:
         assert response.status_code == 200
         assert "No players" in response.get_data(as_text=True)
 
+    def test_admin_can_delete_completed_match(
+        self, logged_in_client, setup_match, test_users
+    ):
+        test_users[0].is_admin = True
+        setup_match.status = "completed"
+        db.session.commit()
+
+        response = logged_in_client.post(
+            f"/match/{setup_match.match_id}/delete"
+        )
+
+        assert response.status_code == 302
+        assert db.session.get(Match, setup_match.match_id) is None
+
     def test_match_page(self, setup_match, logged_in_client):
         match = setup_match
         match_id = match.match_id
