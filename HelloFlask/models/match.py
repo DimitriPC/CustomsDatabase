@@ -14,6 +14,10 @@ class Match(db.Model):
     __tablename__ = "match"
 
     match_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    season_id: Mapped[int | None] = mapped_column(
+        ForeignKey("season.season_id"),
+        nullable=True,
+    )
     creator: Mapped[int] = mapped_column(ForeignKey("user.user_id"), nullable=False)
     first_to: Mapped[int]
     date_match: Mapped[datetime | None]
@@ -26,6 +30,7 @@ class Match(db.Model):
     games: Mapped[List["Game"]] = relationship(
         cascade="all, delete-orphan", back_populates="match"
     )
+    season: Mapped["Season | None"] = relationship(back_populates="matches")
 
 
 class TeamSide(Enum):

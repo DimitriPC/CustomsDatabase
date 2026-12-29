@@ -1,12 +1,78 @@
 from flask import Blueprint, render_template
+from datetime import datetime
 from flask import render_template, url_for, redirect, request, flash, abort, current_app
 from HelloFlask.extensions import db
-from HelloFlask.models import Game, Match, MatchParticipant, TeamSide, User
+from HelloFlask.models import Game, Match, MatchParticipant, Season, SeasonParticipantRating, TeamSide, User
 from flask_login import login_required, current_user
 from flask_bcrypt import bcrypt
 
 
 admin_bp = Blueprint('admin', __name__)
+
+
+@admin_bp.route('/admin/season/start', methods=['POST'])
+@login_required
+def start_season():
+    if not current_user.is_admin:
+        abort(403)
+
+    name = request.form.get('name', '').strip()
+    if not name:
+        abort(400, "Season name is required")
+
+    active = db.session.execute(
+        db.select(Season).where(Season.is_active == True)
+    ).scalar_one_or_none()
+    if active:
+        active.is_active = False
+        active.ended_at = datetime.utcnow()
+        snapshots = {
+            snapshot.user_id: snapshot
+            for snapshot in db.session.execute(
+                db.select(SeasonParticipantRating)
+                .where(SeasonParticipantRating.season_id == active.season_id)
+            ).scalars()
+        }
+        for user in db.session.execute(db.select(User)).scalars():
+            snapshot = snapshots.get(user.user_id)
+            if snapshot is None:
+                snapshot = SeasonParticipantRating(
+                    season_id=active.season_id,
+                    user_id=user.user_id,
+                    start_mu=user.mu,
+                    start_sigma=8.333,
+                )
+                db.session.add(snapshot)
+            snapshot.mu = user.mu
+            snapshot.sigma = user.sigma
+            snapshot.games = user.games or 0
+            snapshot.wins = user.wins or 0
+            snapshot.losses = user.losses or 0
+
+    new_season = Season(name=name, is_active=True)
+    db.session.add(new_season)
+    db.session.flush()
+
+    for user in db.session.execute(db.select(User)).scalars():
+        db.session.add(SeasonParticipantRating(
+            season_id=new_season.season_id,
+            user_id=user.user_id,
+            start_mu=user.mu,
+            start_sigma=8.333,
+            mu=user.mu,
+            sigma=8.333,
+            games=0,
+            wins=0,
+            losses=0,
+        ))
+        user.sigma = 8.333
+        user.games = 0
+        user.wins = 0
+        user.losses = 0
+
+    db.session.commit()
+    flash(f'Season "{name}" started.', 'success')
+    return redirect(url_for('users.ranking', season=new_season.season_id))
 
 
 @admin_bp.route('/match/<int:match_id>/swap-sides', methods=['POST'])

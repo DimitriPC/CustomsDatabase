@@ -9,6 +9,7 @@ from HelloFlask.models import (
     MatchTeam,
     TeamSide,
     User,
+    Season,
 )
 from flask_login import login_required, current_user
 from flask import render_template, url_for, redirect, request, abort, make_response
@@ -268,7 +269,10 @@ def add_match():
             date_match=date_match,
             status=status,
             first_to=first_to,
-            description=request.form.get('description') or None
+            description=request.form.get('description') or None,
+            season_id=db.session.execute(
+                db.select(Season.season_id).where(Season.is_active == True)
+            ).scalar_one_or_none()
         )
         db.session.add(new_match)
         db.session.flush()  # get new_match.match_id before committing

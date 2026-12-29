@@ -378,7 +378,10 @@
             <div class="header-title">Squad <span>Rankings</span></div>
         </div>
         <div class="header-meta">
-            <div>SEASON <strong>01</strong></div>
+            <div>
+                SEASON
+                <strong>{{ season.name if season else 'NONE' }}</strong>
+            </div>
             <div>PLAYERS <strong>{{ ranking|length }}</strong></div>
             <div>UPDATED <strong>{{ now.strftime('%Y-%m-%d') }}</strong></div>  {# change to time of last game added #}
         </div>
@@ -389,8 +392,36 @@
         {% endif %}
     </header>
 
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <div style="display:flex; gap:12px; margin-bottom:24px;">
+        <form method="GET" action="{{ url_for('users.ranking') }}">
+            <select name="season" onchange="this.form.submit()">
+                {% for available in seasons %}
+                <option value="{{ available.season_id }}" {% if season and available.season_id == season.season_id %}selected{% endif %}>
+                    {{ available.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+        <form method="POST" action="{{ url_for('admin.start_season') }}">
+            <input type="text" name="name" placeholder="New season name" required>
+            <button type="submit" class="refresh-btn">START NEW SEASON</button>
+        </form>
+    </div>
+    {% elif seasons|length > 1 %}
+    <form method="GET" action="{{ url_for('users.ranking') }}" style="margin-bottom:24px;">
+        <select name="season" onchange="this.form.submit()">
+            {% for available in seasons %}
+            <option value="{{ available.season_id }}" {% if season and available.season_id == season.season_id %}selected{% endif %}>
+                {{ available.name }}
+            </option>
+            {% endfor %}
+        </select>
+    </form>
+    {% endif %}
+
     <div class="podium">
-        {% for user, rating in ranking[:3] %}
+        {% for user, rating, mu, sigma, games in ranking[:3] %}
         <div class="podium-card rank-{{ loop.index }}">
             <div class="podium-rank">#{{ loop.index }} · {{ ['FIRST','SECOND','THIRD'][loop.index0] }}</div>
             <div class="podium-name">{{ user.username }}</div>
@@ -398,15 +429,15 @@
             <div class="podium-stats">
                 <div class="podium-stat">
                     <span class="podium-stat-label">MU</span>
-                    <span class="podium-stat-val">{{ "%.2f"|format(user.mu) }}</span>
+                    <span class="podium-stat-val">{{ "%.2f"|format(mu) }}</span>
                 </div>
                 <div class="podium-stat">
                     <span class="podium-stat-label">SIGMA</span>
-                    <span class="podium-stat-val">{{ "%.2f"|format(user.sigma) }}</span>
+                    <span class="podium-stat-val">{{ "%.2f"|format(sigma) }}</span>
                 </div>
                 <div class="podium-stat">
                     <span class="podium-stat-label">GAMES</span>
-                    <span class="podium-stat-val">{{ user.games }}</span>
+                    <span class="podium-stat-val">{{ games }}</span>
                 </div>
             </div>
         </div>
@@ -423,15 +454,15 @@
     </div>
 
     <div id="table">
-        {% for user, rating in ranking %}
+        {% for user, rating, mu, sigma, games in ranking %}
         <a href="{{ url_for('users.user_profile', user_id=user.user_id) }}" class="row-link">
             <div class="row">
                 <div class="row-rank">{{ "%02d"|format(loop.index) }}</div>
                 <div class="row-name">{{ user.username }}</div>
                 <div class="row-rating">{{ "%.2f"|format(rating) }}</div>
-                <div class="row-mu">{{ "%.2f"|format(user.mu) }}</div>
-                <div class="row-sigma">{{ "%.2f"|format(user.sigma) }}</div>
-                <div class="row-games">{{ user.games }}</div>
+                <div class="row-mu">{{ "%.2f"|format(mu) }}</div>
+                <div class="row-sigma">{{ "%.2f"|format(sigma) }}</div>
+                <div class="row-games">{{ games }}</div>
             </div>
         </a>
         {% endfor %}
