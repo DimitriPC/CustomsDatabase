@@ -412,7 +412,7 @@
                 <div class="match-score">
                     <div class="team-block">
                         <span class="team-dot team1-dot"></span>
-                        <span class="team-name"> Team {{  home.participants[0].display_name  }} </span>
+                        <span class="team-name"> Team {{ home.display_name if home else 'No players' }} </span>
                     </div>
                     <div class="score-display">
                         <span class="score-num tbd"> {{ home.score }} </span>
@@ -421,7 +421,7 @@
                     </div>
                     <div class="team-block right">
                         <span class="team-dot team2-dot"></span>
-                        <span class="team-name"> Team {{  away.participants[0].display_name  }} </span>
+                        <span class="team-name"> Team {{ away.display_name if away else 'No players' }} </span>
                     </div>
                 </div>
                 {% if current_user.is_admin %}
@@ -468,7 +468,7 @@
                 <div class="match-score">
                     <div class="team-block">
                         <span class="team-dot team1-dot"></span>
-                        <span class="team-name">Team {{  home.participants[0].display_name  }}</span>
+                        <span class="team-name">Team {{ home.display_name if home else 'No players' }}</span>
                     </div>
                     <div class="score-display">
                         <span class="score-num {{ 'winner' if (home_score or 0) > (away_score or 0) }}">{{ home_score }}</span>
@@ -477,7 +477,7 @@
                     </div>
                     <div class="team-block right">
                         <span class="team-dot team2-dot"></span>
-                        <span class="team-name">Team {{  away.participants[0].display_name  }}</span>
+                        <span class="team-name">Team {{ away.display_name if away else 'No players' }}</span>
                     </div>
                 </div>
                 <span class="arrow">›</span>

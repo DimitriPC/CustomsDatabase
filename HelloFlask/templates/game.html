@@ -512,7 +512,7 @@ header {
     <div class="score-banner">
         <div class="banner-team">
             <span class="banner-team-label">Home</span>
-            <span class="banner-team-name">Team {{ home.participants[0].display_name }}</span>
+            <span class="banner-team-name">Team {{ home.display_name if home else 'No players' }}</span>
         </div>
         <div class="banner-score">
 
@@ -526,7 +526,7 @@ header {
         </div>
         <div class="banner-team right">
             <span class="banner-team-label">Away</span>
-            <span class="banner-team-name">Team {{ away.participants[0].display_name }}</span>
+            <span class="banner-team-name">Team {{ away.display_name if away else 'No players' }}</span>
         </div>
     </div>
 

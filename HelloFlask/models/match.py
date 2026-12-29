@@ -73,6 +73,12 @@ class MatchTeam(db.Model):
         cascade="all, delete-orphan", back_populates="match_team"
     )
 
+    @property
+    def display_name(self):
+        if not self.participants:
+            return "No players"
+        return self.participants[0].display_name
+
 
 class MatchParticipant(db.Model):
     __tablename__ = "team_player"

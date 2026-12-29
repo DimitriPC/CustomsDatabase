@@ -177,6 +177,18 @@ class TestAddMatch:
         response = client.get("/matches")
         assert response.status_code == 200
 
+    def test_all_matches_page_handles_team_without_participants(
+        self, logged_in_client, setup_match
+    ):
+        setup_match.match_teams[0].participants.clear()
+        setup_match.match_teams[1].participants.clear()
+        db.session.commit()
+
+        response = logged_in_client.get("/matches")
+
+        assert response.status_code == 200
+        assert "No players" in response.get_data(as_text=True)
+
     def test_match_page(self, setup_match, logged_in_client):
         match = setup_match
         match_id = match.match_id

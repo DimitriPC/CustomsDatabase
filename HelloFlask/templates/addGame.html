@@ -49,7 +49,7 @@
                     <select name="home_team_id" class="score-input" required>
                         <option value="">— Select —</option>
                         {% for team in match.match_teams %}
-                        <option value="{{ team.match_team_id }}">Team {{ team.participants[0].display_name if team.participants else 'No players' }}</option>
+                        <option value="{{ team.match_team_id }}">Team {{ team.display_name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -59,7 +59,7 @@
                     <select name="away_team_id" class="score-input" required>
                         <option value="">— Select —</option>
                         {% for team in match.match_teams %}
-                        <option value="{{ team.match_team_id }}">Team {{ team.participants[0].display_name }}</option>
+                        <option value="{{ team.match_team_id }}">Team {{ team.display_name }}</option>
                         {% endfor %}
                     </select>
                 </div>
