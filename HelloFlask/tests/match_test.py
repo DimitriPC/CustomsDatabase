@@ -166,7 +166,7 @@ class TestAddMatch:
                 "id": test_users[1].user_id,
                 "name": "validUsername2",
                 "team": 2,
-                "slot": 2,
+                "slot": 1,
             },
         ]
         assert len(calls) == 1

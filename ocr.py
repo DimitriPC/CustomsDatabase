@@ -660,8 +660,8 @@ def extract_game_stats(image_path, expected_usernames):
 def _assign_detected_team_sides(detected):
     if len(detected) < 2:
         return [
-            {"name": username, "team": 1, "slot": 1}
-            for username, _ in detected
+            {"name": username, "team": 1, "slot": index + 1}
+            for index, (username, _) in enumerate(detected)
         ]
 
     gaps = [
@@ -677,41 +677,11 @@ def _assign_detected_team_sides(detected):
     players = []
 
     for team, rows in team_rows.items():
-        row_slots = {}
-        if len(rows) == 1:
-            row_slots[rows[0][0]] = 1
-        else:
-            row_gaps = [
-                rows[index][1] - rows[index - 1][1]
-                for index in range(1, len(rows))
-            ]
-            positive_gaps = [gap for gap in row_gaps if gap > 0]
-            median_gap = (
-                sorted(positive_gaps)[len(positive_gaps) // 2]
-                if positive_gaps
-                else 1
-            )
-            if median_gap <= 0:
-                median_gap = 1
-
-            first_y = rows[0][1]
-            for username, y in rows:
-                slot = round((y - first_y) / median_gap) + 1
-                slot = max(1, min(5, slot))
-                if slot not in row_slots.values():
-                    row_slots[username] = slot
-                else:
-                    slot = 1
-                    while slot in row_slots.values() and slot <= 5:
-                        slot += 1
-                    if slot <= 5:
-                        row_slots[username] = slot
-
-        for username, _ in rows:
+        for index, (username, _) in enumerate(rows[:5]):
             players.append({
                 "name": username,
                 "team": team,
-                "slot": row_slots.get(username, 1),
+                "slot": index + 1,
             })
 
     return players

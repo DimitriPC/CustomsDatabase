@@ -51,7 +51,7 @@ def test_detected_names_are_split_at_largest_vertical_gap():
     assert [player["slot"] for player in players] == [1, 2, 3, 4, 1, 2]
 
 
-def test_detected_team_slots_keep_gaps_for_missing_middle_name():
+def test_detected_team_names_use_sequential_slots():
     detected = [
         ("first1", 100),
         ("first2", 120),
@@ -63,7 +63,8 @@ def test_detected_team_slots_keep_gaps_for_missing_middle_name():
 
     players = _assign_detected_team_sides(detected)
 
-    assert [player["slot"] for player in players if player["team"] == 1] == [1, 2, 4, 5]
+    assert [player["slot"] for player in players if player["team"] == 1] == [1, 2, 3, 4]
+    assert [player["slot"] for player in players if player["team"] == 2] == [1, 2]
 
 
 def test_extract_clubhouse_scoreboard():
