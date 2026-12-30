@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, jsonify
 from datetime import datetime
 from HelloFlask.extensions import db
 from HelloFlask.models import (
@@ -16,8 +16,9 @@ from flask import render_template, url_for, redirect, request, abort, make_respo
 from werkzeug.utils import secure_filename
 import os
 from flask import current_app
-from ocr import extract_game_stats
+from ocr import extract_game_stats, extract_registered_usernames
 import threading
+import tempfile
 
 matches_bp = Blueprint('matches', __name__)
 
@@ -232,6 +233,45 @@ def addGame(matchId):
         return redirect(url_for('matches.addGame', matchId=match.match_id))
     
     return render_template("addGame.html", match=match)
+
+@matches_bp.route('/match/scan-photo', methods=['POST'])
+@login_required
+def scan_match_photo():
+    photo = request.files.get('photo')
+    if not photo or not photo.filename:
+        return jsonify({"error": "No photo uploaded"}), 400
+
+    filename = secure_filename(photo.filename)
+    extension = os.path.splitext(filename)[1].lower()
+    if extension not in {'.jpg', '.jpeg', '.png', '.webp'}:
+        return jsonify({"error": "Invalid photo extension"}), 400
+
+    fd, temp_path = tempfile.mkstemp(suffix=extension)
+    os.close(fd)
+    try:
+        photo.save(temp_path)
+        users = User.query.order_by(User.username).all()
+        detected_names = extract_registered_usernames(
+            temp_path,
+            [user.username for user in users]
+        )
+        users_by_name = {user.username.lower(): user for user in users}
+        players = []
+        for name in detected_names:
+            user = users_by_name.get(name.lower())
+            if user:
+                players.append({
+                    "id": user.user_id,
+                    "name": user.username
+                })
+        return jsonify({"players": players})
+    except Exception:
+        current_app.logger.exception("Match photo OCR failed")
+        return jsonify({"error": "Photo scanning failed"}), 500
+    finally:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
+
 
 @matches_bp.route('/add-match', methods=['GET', 'POST'])
 def add_match():

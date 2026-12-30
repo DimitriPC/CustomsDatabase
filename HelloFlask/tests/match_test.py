@@ -114,10 +114,49 @@ class TestAddMatch:
         assert "Search or enter username" in page
         assert "as placeholder" in page
         assert "registeredPlayers" in page
+        assert "Photo to detect players" in page
+        assert "match/scan-photo" in page
         assert "validUsername1" in page
         assert "event.key === 'ArrowDown'" in page
         assert "event.key === 'Enter'" in page
         assert "event.key === 'Tab'" in page
+
+    def test_scan_match_photo_only_returns_registered_users(
+        self,
+        logged_in_client,
+        test_users,
+        monkeypatch
+    ):
+        from io import BytesIO
+        import HelloFlask.routes.matches as matches_route
+
+        calls = []
+
+        def fake_extract(image_path, registered_names):
+            calls.append((image_path, registered_names))
+            return ["validUsername1", "UnknownName", "validUsername2"]
+
+        monkeypatch.setattr(
+            matches_route,
+            "extract_registered_usernames",
+            fake_extract
+        )
+        photo = (BytesIO(b"fake image content"), "test.jpg")
+
+        response = logged_in_client.post(
+            "/match/scan-photo",
+            data={"photo": photo},
+            content_type="multipart/form-data"
+        )
+
+        assert response.status_code == 200
+        payload = response.get_json()
+        assert payload["players"] == [
+            {"id": test_users[0].user_id, "name": "validUsername1"},
+            {"id": test_users[1].user_id, "name": "validUsername2"},
+        ]
+        assert len(calls) == 1
+        assert "UnknownName" not in calls[0][1]
 
     def test_add_match_accepts_unregistered_username(self, logged_in_client):
         response = logged_in_client.post("/add-match", data={

@@ -655,3 +655,61 @@ def extract_game_stats(image_path, expected_usernames):
         if stats:
             extracted[username] = stats
     return extracted
+
+
+def extract_registered_usernames(image_path, registered_usernames):
+    if not image_path or not os.path.isfile(image_path):
+        return []
+
+    image = cv2.imread(image_path)
+    if image is None:
+        return []
+
+    data = _read_text_data(image)
+    lines = _line_data(data)
+    name_coordinate_scale = 1800 / image.shape[1] if image.shape[1] < 1800 else 1.0
+    for line in lines.values():
+        line["left"] = int(line["left"] / name_coordinate_scale)
+        line["right"] = int(line["right"] / name_coordinate_scale)
+        line["top"] = int(line["top"] / name_coordinate_scale)
+        line["bottom"] = int(line["bottom"] / name_coordinate_scale)
+        line["center_y"] = line["center_y"] / name_coordinate_scale
+
+    height, width = image.shape[:2]
+    name_source = image[0:height, 0:int(width * 0.55)]
+    for variant_name, variant in list(_preprocess_variants(name_source).items())[:3]:
+        enlarged = cv2.resize(
+            variant,
+            None,
+            fx=2.0,
+            fy=2.0,
+            interpolation=cv2.INTER_CUBIC,
+        )
+        variant_data = pytesseract.image_to_data(
+            enlarged,
+            config="--psm 11",
+            output_type=pytesseract.Output.DICT,
+        )
+        for line_index, line in enumerate(_line_data(variant_data).values()):
+            normalized_line = dict(line)
+            normalized_line["left"] = int(line["left"] / 2)
+            normalized_line["right"] = int(line["right"] / 2)
+            normalized_line["top"] = int(line["top"] / 2)
+            normalized_line["bottom"] = int(line["bottom"] / 2)
+            normalized_line["center_y"] = line["center_y"] / 2
+            lines[(variant_name, line_index, id(normalized_line))] = normalized_line
+
+    original_data = _read_original_text_data(image)
+    for line_index, line in enumerate(_line_data(original_data).values()):
+        lines[(line_index, -1, -1)] = dict(line)
+
+    matches = _match_usernames(lines, registered_usernames)
+    ordered = sorted(matches.items(), key=lambda item: item[1]["center_y"])
+
+    detected = []
+    seen = set()
+    for username, _ in ordered:
+        if username not in seen:
+            seen.add(username)
+            detected.append(username)
+    return detected

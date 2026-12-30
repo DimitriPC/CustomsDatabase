@@ -218,6 +218,44 @@ input:focus {
 .submit-btn {
     background: var(--accent3);
 }
+
+.match-photo-drop {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    min-height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--muted);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+}
+
+.match-photo-drop input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+#matchPhotoPreview {
+    display: none;
+    width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+    border-radius: 10px;
+    margin-top: 12px;
+}
+
+#matchPhotoStatus {
+    min-height: 20px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 8px;
+}
 {% endblock %}
 {% block content %}
 <header>
@@ -225,9 +263,20 @@ input:focus {
     <p>Set up a new match</p>
 </header>
 
-<form method="POST" action="{{ url_for('matches.add_match') }}">
+<form method="POST" action="{{ url_for('matches.add_match') }}" enctype="multipart/form-data">
 
     <div class="grid">
+
+        <div class="card">
+            <div class="card-label">Photo to detect players</div>
+            <label class="match-photo-drop">
+                <input type="file" name="photo" id="matchPhotoInput" accept="image/jpeg,image/png,image/webp">
+                <strong>Choose or drag a screenshot</strong>
+                <span>Registered players will be selected automatically</span>
+            </label>
+            <img id="matchPhotoPreview" alt="Match photo preview">
+            <div id="matchPhotoStatus" aria-live="polite"></div>
+        </div>
 
         {# 1. Description #}
         <div class="card">
@@ -307,6 +356,68 @@ input:focus {
         { id: {{ player.user_id }}, name: {{ player.username | tojson }} },
         {% endfor %}
     ];
+
+    const matchPhotoInput = document.getElementById('matchPhotoInput');
+    const matchPhotoPreview = document.getElementById('matchPhotoPreview');
+    const matchPhotoStatus = document.getElementById('matchPhotoStatus');
+
+    matchPhotoInput.addEventListener('change', async function(event) {
+        const file = event.target.files[0];
+        if (!file) {
+            return;
+        }
+
+        matchPhotoPreview.src = URL.createObjectURL(file);
+        matchPhotoPreview.style.display = 'block';
+        matchPhotoStatus.textContent = 'Scanning photo...';
+
+        const formData = new FormData();
+        formData.append('photo', file);
+
+        try {
+            const response = await fetch('{{ url_for("matches.scan_match_photo") }}', {
+                method: 'POST',
+                body: formData
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || 'Photo scanning failed');
+            }
+
+            for (let teamNumber = 1; teamNumber <= 2; teamNumber += 1) {
+                for (let slot = 1; slot <= 5; slot += 1) {
+                    const picker = document.querySelector(
+                        '[name="team' + teamNumber + '_player_' + slot + '_name"]'
+                    ).closest('.player-picker');
+                    picker.querySelector('.player-select').value = '';
+                    picker.querySelector('input[type="hidden"]').value = '';
+                }
+            }
+
+            result.players.forEach(function(player, index) {
+                if (index >= 10) {
+                    return;
+                }
+                const teamNumber = index < 5 ? 1 : 2;
+                const slot = (index % 5) + 1;
+                const picker = document.querySelector(
+                    '[name="team' + teamNumber + '_player_' + slot + '_name"]'
+                ).closest('.player-picker');
+                picker.querySelector('.player-select').value = player.name;
+                picker.querySelector('input[type="hidden"]').value = player.id;
+            });
+
+            if (result.players.length > 0) {
+                matchPhotoStatus.textContent =
+                    'Selected ' + result.players.length + ' registered player(s).';
+            } else {
+                matchPhotoStatus.textContent =
+                    'No registered players were detected.';
+            }
+        } catch (error) {
+            matchPhotoStatus.textContent = error.message;
+        }
+    });
 
     document.querySelectorAll('.player-picker').forEach(function(picker) {
         const input = picker.querySelector('.player-select');
