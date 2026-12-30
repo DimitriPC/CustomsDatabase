@@ -114,46 +114,46 @@ def _line_data(data):
 
 
 def _match_usernames(lines, expected_usernames):
-    matches = {}
+    candidates = []
     expected = [(name, _normalize_name(name)) for name in expected_usernames if name]
 
     for expected_name, normalized_expected in expected:
         best_match = None
         best_score = 0.0
+        best_line_key = None
 
-        for line in lines.values():
+        for line_key, line in lines.items():
             normalized_line = _normalize_name(line["text"])
             if not normalized_line or not normalized_expected:
                 continue
 
-            if normalized_expected in normalized_line:
+            if normalized_line == normalized_expected:
+                score = 1.0
+            elif len(normalized_expected) >= 5 and normalized_expected in normalized_line:
                 score = 1.0
             else:
                 score = SequenceMatcher(None, normalized_expected, normalized_line).ratio()
-                if (
-                    len(normalized_expected) >= 5
-                    and len(normalized_line) >= 4
-                    and (
-                        normalized_expected.endswith(normalized_line)
-                        or normalized_line.endswith(normalized_expected)
-                    )
-                ):
-                    score = max(score, 0.75)
-
                 if len(normalized_expected) >= 4:
                     for token in re.split(r"[^a-z0-9]+", line["text"].lower()):
                         token = _normalize_name(token)
                         if token:
                             score = max(score, SequenceMatcher(None, normalized_expected, token).ratio())
-                            if normalized_expected.endswith(token) or token.endswith(normalized_expected):
-                                score = max(score, 0.75)
 
             if score > best_score:
                 best_score = score
                 best_match = line
+                best_line_key = line_key
 
-        if best_match is not None and best_score >= 0.58:
-            matches[expected_name] = best_match
+        if best_match is not None and best_score >= 0.82:
+            candidates.append((best_score, expected_name, best_match, best_line_key))
+
+    matches = {}
+    used_line_keys = set()
+    for _, expected_name, line, line_key in sorted(candidates, reverse=True, key=lambda item: item[0]):
+        if line_key in used_line_keys:
+            continue
+        used_line_keys.add(line_key)
+        matches[expected_name] = line
 
     return matches
 

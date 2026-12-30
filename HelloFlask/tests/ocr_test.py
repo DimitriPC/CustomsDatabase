@@ -1,4 +1,38 @@
-from ocr import extract_game_stats
+from ocr import extract_game_stats, _match_usernames
+
+
+def test_username_matching_rejects_unknown_and_duplicate_lines():
+    lines = {
+        "name": {
+            "text": "totally unrelated",
+            "left": 0,
+            "top": 10,
+            "right": 100,
+            "bottom": 20,
+            "center_y": 15,
+        }
+    }
+
+    assert _match_usernames(lines, ["validUsername1", "validUsername2"]) == {}
+
+
+def test_username_matching_does_not_assign_one_line_to_two_users():
+    line = {
+        "text": "validUsername1",
+        "left": 0,
+        "top": 10,
+        "right": 100,
+        "bottom": 20,
+        "center_y": 15,
+    }
+    lines = {"only-line": line}
+
+    matches = _match_usernames(
+        lines,
+        ["validUsername1", "validUsername"]
+    )
+
+    assert list(matches) == ["validUsername1"]
 
 
 def test_extract_clubhouse_scoreboard():
