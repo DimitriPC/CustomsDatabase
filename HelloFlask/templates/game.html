@@ -583,7 +583,7 @@ header {
 
             {# Photo #}
             {% if game.photo_url %}
-            <img class="game-photo" src="{{ url_for('static', filename='uploads/' + game.photo_url) }}" alt="Game {{ loop.index }}">
+            <img class="game-photo" src="{{ url_for('static', filename='uploads/' + (game.photo_url | replace('\\', '/'))) }}" alt="Game {{ loop.index }}">
             {% else %}
             <div class="game-photo-placeholder">📷</div>
             {% endif %}

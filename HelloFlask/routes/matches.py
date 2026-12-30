@@ -193,7 +193,7 @@ def addGame(matchId):
             photo.save(save_path)
 
             # store only "2/1234.jpg" in db
-            db_path = os.path.join(str(match.match_id), filename)
+            db_path = f"{match.match_id}/{filename}"
 
         first_to_raw = request.form.get('first_to')
         r6_map = request.form.get('r6map')
