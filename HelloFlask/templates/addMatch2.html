@@ -394,12 +394,14 @@ input:focus {
                 }
             }
 
-            result.players.forEach(function(player, index) {
-                if (index >= 10) {
-                    return;
+            result.players.forEach(function(player) {
+                let teamNumber = player.team;
+                let slot = player.slot;
+                if (!teamNumber || !slot) {
+                    const fallbackIndex = result.players.indexOf(player);
+                    teamNumber = fallbackIndex < 5 ? 1 : 2;
+                    slot = (fallbackIndex % 5) + 1;
                 }
-                const teamNumber = index < 5 ? 1 : 2;
-                const slot = (index % 5) + 1;
                 const picker = document.querySelector(
                     '[name="team' + teamNumber + '_player_' + slot + '_name"]'
                 ).closest('.player-picker');

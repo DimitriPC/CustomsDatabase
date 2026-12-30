@@ -657,6 +657,28 @@ def extract_game_stats(image_path, expected_usernames):
     return extracted
 
 
+def _assign_detected_team_sides(detected):
+    if len(detected) < 2:
+        return [
+            {"name": username, "team": 1}
+            for username, _ in detected
+        ]
+
+    gaps = [
+        (detected[index][1] - detected[index - 1][1], index)
+        for index in range(1, len(detected))
+    ]
+    _, split_index = max(gaps, key=lambda item: item[0])
+
+    return [
+        {
+            "name": username,
+            "team": 1 if index < split_index else 2,
+        }
+        for index, (username, _) in enumerate(detected)
+    ]
+
+
 def extract_registered_usernames(image_path, registered_usernames):
     if not image_path or not os.path.isfile(image_path):
         return []
@@ -708,8 +730,9 @@ def extract_registered_usernames(image_path, registered_usernames):
 
     detected = []
     seen = set()
-    for username, _ in ordered:
+    for username, line in ordered:
         if username not in seen:
             seen.add(username)
-            detected.append(username)
-    return detected
+            detected.append((username, line["center_y"]))
+
+    return _assign_detected_team_sides(detected)

@@ -134,7 +134,11 @@ class TestAddMatch:
 
         def fake_extract(image_path, registered_names):
             calls.append((image_path, registered_names))
-            return ["validUsername1", "UnknownName", "validUsername2"]
+            return [
+                {"name": "validUsername1", "team": 1, "slot": 1},
+                {"name": "UnknownName", "team": 2, "slot": 1},
+                {"name": "validUsername2", "team": 2, "slot": 2},
+            ]
 
         monkeypatch.setattr(
             matches_route,
@@ -152,8 +156,18 @@ class TestAddMatch:
         assert response.status_code == 200
         payload = response.get_json()
         assert payload["players"] == [
-            {"id": test_users[0].user_id, "name": "validUsername1"},
-            {"id": test_users[1].user_id, "name": "validUsername2"},
+            {
+                "id": test_users[0].user_id,
+                "name": "validUsername1",
+                "team": 1,
+                "slot": 1,
+            },
+            {
+                "id": test_users[1].user_id,
+                "name": "validUsername2",
+                "team": 2,
+                "slot": 1,
+            },
         ]
         assert len(calls) == 1
         assert "UnknownName" not in calls[0][1]

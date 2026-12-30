@@ -1,4 +1,4 @@
-from ocr import extract_game_stats, _match_usernames
+from ocr import extract_game_stats, _match_usernames, _assign_detected_team_sides
 
 
 def test_username_matching_rejects_unknown_and_duplicate_lines():
@@ -33,6 +33,21 @@ def test_username_matching_does_not_assign_one_line_to_two_users():
     )
 
     assert list(matches) == ["validUsername1"]
+
+
+def test_detected_names_are_split_at_largest_vertical_gap():
+    detected = [
+        ("first1", 100),
+        ("first2", 120),
+        ("first3", 140),
+        ("first4", 160),
+        ("second1", 220),
+        ("second2", 240),
+    ]
+
+    players = _assign_detected_team_sides(detected)
+
+    assert [player["team"] for player in players] == [1, 1, 1, 1, 2, 2]
 
 
 def test_extract_clubhouse_scoreboard():

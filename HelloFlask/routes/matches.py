@@ -257,12 +257,23 @@ def scan_match_photo():
         )
         users_by_name = {user.username.lower(): user for user in users}
         players = []
-        for name in detected_names:
+        team_slots = {1: 0, 2: 0}
+        for detected in detected_names:
+            name = detected["name"] if isinstance(detected, dict) else detected
+            team = detected.get("team") if isinstance(detected, dict) else None
             user = users_by_name.get(name.lower())
             if user:
+                if team not in (1, 2):
+                    team = 1 if team_slots[1] <= team_slots[2] else 2
+                team_slot = team_slots[team]
+                if team_slot >= 5:
+                    continue
+                team_slots[team] += 1
                 players.append({
                     "id": user.user_id,
-                    "name": user.username
+                    "name": user.username,
+                    "team": team,
+                    "slot": team_slot + 1
                 })
         return jsonify({"players": players})
     except Exception:
