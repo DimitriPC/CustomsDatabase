@@ -161,12 +161,14 @@ class TestAddMatch:
                 "name": "validUsername1",
                 "team": 1,
                 "slot": 1,
+                "side": "home",
             },
             {
                 "id": test_users[1].user_id,
                 "name": "validUsername2",
                 "team": 2,
                 "slot": 1,
+                "side": "away",
             },
         ]
         assert len(calls) == 1

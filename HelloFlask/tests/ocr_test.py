@@ -35,7 +35,7 @@ def test_username_matching_does_not_assign_one_line_to_two_users():
     assert list(matches) == ["validUsername1"]
 
 
-def test_detected_names_are_split_at_largest_vertical_gap():
+def test_detected_names_are_split_as_five_vs_five():
     detected = [
         ("first1", 100),
         ("first2", 120),
@@ -47,8 +47,8 @@ def test_detected_names_are_split_at_largest_vertical_gap():
 
     players = _assign_detected_team_sides(detected)
 
-    assert [player["team"] for player in players] == [1, 1, 1, 1, 2, 2]
-    assert [player["slot"] for player in players] == [1, 2, 3, 4, 1, 2]
+    assert [player["team"] for player in players] == [1, 1, 1, 2, 2, 2]
+    assert [player["slot"] for player in players] == [1, 2, 3, 1, 2, 3]
 
 
 def test_detected_team_names_use_sequential_slots():
@@ -63,8 +63,32 @@ def test_detected_team_names_use_sequential_slots():
 
     players = _assign_detected_team_sides(detected)
 
-    assert [player["slot"] for player in players if player["team"] == 1] == [1, 2, 3, 4]
-    assert [player["slot"] for player in players if player["team"] == 2] == [1, 2]
+    assert [player["slot"] for player in players if player["team"] == 1] == [1, 2, 3]
+    assert [player["slot"] for player in players if player["team"] == 2] == [1, 2, 3]
+
+
+def test_odd_number_of_detected_names_keeps_team_one_five_slots():
+    detected = [
+        ("blue1", 100),
+        ("blue2", 120),
+        ("blue3", 140),
+        ("blue4", 160),
+        ("blue5", 180),
+        ("orange1", 220),
+        ("orange2", 240),
+        ("orange3", 260),
+        ("orange4", 280),
+    ]
+
+    players = _assign_detected_team_sides(detected)
+
+    assert [player["name"] for player in players if player["team"] == 1] == [
+        "blue1",
+        "blue2",
+        "blue3",
+        "blue4",
+        "blue5",
+    ]
 
 
 def test_extract_clubhouse_scoreboard():

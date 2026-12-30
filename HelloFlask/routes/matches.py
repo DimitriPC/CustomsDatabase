@@ -272,7 +272,8 @@ def scan_match_photo():
                     "id": user.user_id,
                     "name": user.username,
                     "team": team,
-                    "slot": team_slots[team]
+                    "slot": team_slots[team],
+                    "side": "home" if team == 1 else "away"
                 })
         return jsonify({"players": players})
     except Exception:

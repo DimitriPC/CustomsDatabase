@@ -664,11 +664,7 @@ def _assign_detected_team_sides(detected):
             for index, (username, _) in enumerate(detected)
         ]
 
-    gaps = [
-        (detected[index][1] - detected[index - 1][1], index)
-        for index in range(1, len(detected))
-    ]
-    _, split_index = max(gaps, key=lambda item: (item[0], item[1]))
+    split_index = (len(detected) + 1) // 2
 
     team_rows = {
         1: detected[:split_index],

@@ -394,19 +394,27 @@ input:focus {
                 }
             }
 
+            const teamSlots = { home: [], away: [] };
             result.players.forEach(function(player) {
+                let side = player.side;
                 let teamNumber = player.team;
-                let slot = player.slot;
-                if (!teamNumber || !slot) {
-                    const fallbackIndex = result.players.indexOf(player);
-                    teamNumber = fallbackIndex < 5 ? 1 : 2;
-                    slot = (fallbackIndex % 5) + 1;
+                if (side !== 'home' && side !== 'away') {
+                    side = teamNumber === 2 ? 'away' : 'home';
                 }
+                teamNumber = side === 'away' ? 2 : 1;
+                teamSlots[side].push(player);
+            });
+
+            ['home', 'away'].forEach(function(side) {
+                teamSlots[side].slice(0, 5).forEach(function(player, index) {
+                    const teamNumber = side === 'away' ? 2 : 1;
+                    const slot = index + 1;
                 const picker = document.querySelector(
                     '[name="team' + teamNumber + '_player_' + slot + '_name"]'
                 ).closest('.player-picker');
                 picker.querySelector('.player-select').value = player.name;
                 picker.querySelector('input[type="hidden"]').value = player.id;
+                });
             });
 
             if (result.players.length > 0) {
