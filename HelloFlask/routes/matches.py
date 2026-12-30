@@ -265,15 +265,17 @@ def scan_match_photo():
             if user:
                 if team not in (1, 2):
                     team = 1 if team_slots[1] <= team_slots[2] else 2
-                team_slot = team_slots[team]
-                if team_slot >= 5:
+                requested_slot = detected.get("slot") if isinstance(detected, dict) else None
+                if not isinstance(requested_slot, int) or requested_slot < 1 or requested_slot > 5:
+                    requested_slot = team_slots[team] + 1
+                if requested_slot > 5:
                     continue
-                team_slots[team] += 1
+                team_slots[team] = max(team_slots[team], requested_slot)
                 players.append({
                     "id": user.user_id,
                     "name": user.username,
                     "team": team,
-                    "slot": team_slot + 1
+                    "slot": requested_slot
                 })
         return jsonify({"players": players})
     except Exception:

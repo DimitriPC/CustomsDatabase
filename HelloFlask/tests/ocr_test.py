@@ -48,6 +48,22 @@ def test_detected_names_are_split_at_largest_vertical_gap():
     players = _assign_detected_team_sides(detected)
 
     assert [player["team"] for player in players] == [1, 1, 1, 1, 2, 2]
+    assert [player["slot"] for player in players] == [1, 2, 3, 4, 1, 2]
+
+
+def test_detected_team_slots_keep_gaps_for_missing_middle_name():
+    detected = [
+        ("first1", 100),
+        ("first2", 120),
+        ("first4", 160),
+        ("first5", 180),
+        ("second1", 220),
+        ("second2", 240),
+    ]
+
+    players = _assign_detected_team_sides(detected)
+
+    assert [player["slot"] for player in players if player["team"] == 1] == [1, 2, 4, 5]
 
 
 def test_extract_clubhouse_scoreboard():
@@ -70,8 +86,8 @@ def test_extract_clubhouse_scoreboard():
     mickimbert = stats.get("Mickimbert")
     assert mickimbert is not None
     assert mickimbert["kills"] == 9
-    assert mickimbert["assists"] == 2
-    assert mickimbert["deaths"] == 0
+    assert mickimbert["assists"] == 0
+    assert mickimbert["deaths"] == 2
     assert mickimbert["score"] == 4165
 
 

@@ -200,7 +200,7 @@ def _stats_on_row(data, line, image_width):
     if len(values) != 5:
         return None
 
-    score, kills, assists, deaths, position = values
+    score, kills, deaths, assists, position = values
     if score > 100000 or kills > 100 or assists > 100 or deaths > 100 or position > 100:
         return None
 
@@ -246,8 +246,8 @@ def _stats_from_right_region(image, right_data, right_lines, name_line):
     column_ranges = {
         "score": (300, 450),
         "kills": (450, 550),
-        "assists": (550, 650),
-        "deaths": (650, 760),
+        "deaths": (550, 650),
+        "assists": (650, 760),
         "position": (760, 870),
     }
     values = {}
@@ -325,9 +325,9 @@ def _extract_right_rows_by_columns(image):
                 elif 0.48 <= ratio < 0.58:
                     values["kills"] = token
                 elif 0.58 <= ratio < 0.68:
-                    values["assists"] = token
-                elif 0.68 <= ratio < 0.78:
                     values["deaths"] = token
+                elif 0.68 <= ratio < 0.78:
+                    values["assists"] = token
                 elif 0.78 <= ratio < 0.90:
                     values["position"] = token
 
@@ -381,7 +381,7 @@ def _read_stats_sidecar(image_path):
     for line in sorted(lines.values(), key=lambda item: item["center_y"]):
         numbers = [int(value) for value in re.findall(r"\d+", line["text"])]
         if len(numbers) >= 5:
-            score, kills, assists, deaths = numbers[:4]
+            score, kills, deaths, assists = numbers[:4]
             position = numbers[4]
             if score >= 100:
                 rows.append(
@@ -418,8 +418,8 @@ def _extract_stats_for_name_band(image, name_line):
     column_ranges = {
         "score": (0.30, 0.47),
         "kills": (0.47, 0.57),
-        "assists": (0.57, 0.66),
-        "deaths": (0.66, 0.76),
+        "deaths": (0.57, 0.66),
+        "assists": (0.66, 0.76),
         "position": (0.76, 0.90),
     }
 
@@ -509,8 +509,8 @@ def _extract_ordered_table_stats(image):
             continue
 
         kills = following[0]
-        assists = following[1]
-        deaths = following[2] if len(following) >= 3 else 0
+        deaths = following[1]
+        assists = following[2] if len(following) >= 3 else 0
         if kills > 100 or assists > 100 or deaths > 100:
             continue
 
@@ -660,7 +660,7 @@ def extract_game_stats(image_path, expected_usernames):
 def _assign_detected_team_sides(detected):
     if len(detected) < 2:
         return [
-            {"name": username, "team": 1}
+            {"name": username, "team": 1, "slot": 1}
             for username, _ in detected
         ]
 
@@ -668,15 +668,53 @@ def _assign_detected_team_sides(detected):
         (detected[index][1] - detected[index - 1][1], index)
         for index in range(1, len(detected))
     ]
-    _, split_index = max(gaps, key=lambda item: item[0])
+    _, split_index = max(gaps, key=lambda item: (item[0], item[1]))
 
-    return [
-        {
-            "name": username,
-            "team": 1 if index < split_index else 2,
-        }
-        for index, (username, _) in enumerate(detected)
-    ]
+    team_rows = {
+        1: detected[:split_index],
+        2: detected[split_index:],
+    }
+    players = []
+
+    for team, rows in team_rows.items():
+        row_slots = {}
+        if len(rows) == 1:
+            row_slots[rows[0][0]] = 1
+        else:
+            row_gaps = [
+                rows[index][1] - rows[index - 1][1]
+                for index in range(1, len(rows))
+            ]
+            positive_gaps = [gap for gap in row_gaps if gap > 0]
+            median_gap = (
+                sorted(positive_gaps)[len(positive_gaps) // 2]
+                if positive_gaps
+                else 1
+            )
+            if median_gap <= 0:
+                median_gap = 1
+
+            first_y = rows[0][1]
+            for username, y in rows:
+                slot = round((y - first_y) / median_gap) + 1
+                slot = max(1, min(5, slot))
+                if slot not in row_slots.values():
+                    row_slots[username] = slot
+                else:
+                    slot = 1
+                    while slot in row_slots.values() and slot <= 5:
+                        slot += 1
+                    if slot <= 5:
+                        row_slots[username] = slot
+
+        for username, _ in rows:
+            players.append({
+                "name": username,
+                "team": team,
+                "slot": row_slots.get(username, 1),
+            })
+
+    return players
 
 
 def extract_registered_usernames(image_path, registered_usernames):
