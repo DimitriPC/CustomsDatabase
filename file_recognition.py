@@ -3,8 +3,11 @@ import json
 import mimetypes
 import os
 import urllib.request
+import logging
 
 from PIL import Image, ImageOps
+
+logger = logging.getLogger(__name__)
 
 
 SCOREBOARD_SCHEMA = {
@@ -206,4 +209,9 @@ def recognize_json(image_path, prompt):
             f"AI provider returned invalid JSON "
             f"(done_reason={done_reason!r}, reply_start={reply_start!r})"
         )
+    logger.warning(
+        "AI recognition completed using provider=%s model=%s",
+        config["provider"],
+        config["model"],
+    )
     return result

@@ -781,7 +781,7 @@ def _extract_registered_usernames_tesseract(image_path, registered_usernames):
 def extract_game_stats(image_path, expected_usernames):
     provider = os.getenv("FILE_RECOGNITION_PROVIDER", "tesseract").strip().lower()
     if provider in {"qwen", "vision", "ai"}:
-        logger.info("Starting AI vision recognition for game stats")
+        logger.warning("Starting AI vision recognition for game stats")
         prompt = (
             "Read this Rainbow Six Siege scoreboard. Return JSON with one item per "
             "player, top to bottom. Copy names and numbers exactly. Never guess: use "
@@ -812,7 +812,7 @@ def extract_game_stats(image_path, expected_usernames):
                 if unmatched:
                     normalized["_unmatched_names"] = unmatched
                 if normalized:
-                    logger.info("AI vision recognition completed for game stats")
+                    logger.warning("AI vision recognition completed for game stats")
                     return normalized
         except Exception as error:
             logger.warning("AI vision recognition failed for game stats: %s", error)
@@ -820,14 +820,14 @@ def extract_game_stats(image_path, expected_usernames):
     fallback = os.getenv("FILE_RECOGNITION_FALLBACK", "true").strip().lower()
     if provider in {"qwen", "vision", "ai"} and fallback not in {"1", "true", "yes", "on"}:
         return {}
-    logger.info("Using Tesseract OCR fallback for game stats")
+    logger.warning("Using Tesseract OCR fallback for game stats")
     return _extract_game_stats_tesseract(image_path, expected_usernames)
 
 
 def extract_registered_usernames(image_path, registered_usernames):
     provider = os.getenv("FILE_RECOGNITION_PROVIDER", "tesseract").strip().lower()
     if provider in {"qwen", "vision", "ai"}:
-        logger.info("Starting AI vision recognition for match players")
+        logger.warning("Starting AI vision recognition for match players")
         prompt = (
             "Read this Rainbow Six Siege team photo or scoreboard. Return JSON with "
             "one item per player, top to bottom. Copy names exactly. Never guess: use "
@@ -864,7 +864,7 @@ def extract_registered_usernames(image_path, registered_usernames):
                             "matched": False,
                         })
                 if detected:
-                    logger.info("AI vision recognition completed for match players")
+                    logger.warning("AI vision recognition completed for match players")
                     return detected
         except Exception as error:
             logger.warning("AI vision recognition failed for match players: %s", error)
@@ -872,5 +872,5 @@ def extract_registered_usernames(image_path, registered_usernames):
     fallback = os.getenv("FILE_RECOGNITION_FALLBACK", "true").strip().lower()
     if provider in {"qwen", "vision", "ai"} and fallback not in {"1", "true", "yes", "on"}:
         return []
-    logger.info("Using Tesseract OCR fallback for match players")
+    logger.warning("Using Tesseract OCR fallback for match players")
     return _extract_registered_usernames_tesseract(image_path, registered_usernames)
