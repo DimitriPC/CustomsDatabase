@@ -786,7 +786,9 @@ def extract_game_stats(image_path, expected_usernames):
             "Read this Rainbow Six Siege scoreboard. Return JSON with one item per "
             "player, top to bottom. Copy names and numbers exactly. Never guess: use "
             "\"?\" for anything you cannot read. Match names against this known friends "
-            f"list when possible: {json.dumps(expected_usernames)}."
+            f"list when possible: {json.dumps(expected_usernames)}. "
+            "For every player, return the separate numeric values for: kills, deaths, "
+            "assists, and score. Do not combine columns or return only score."
         )
         try:
             ai_result = recognize_json(image_path, prompt)
@@ -794,9 +796,13 @@ def extract_game_stats(image_path, expected_usernames):
             if isinstance(players, list):
                 normalized = {}
                 unmatched = []
+                field_counts = {key: 0 for key in ("kills", "deaths", "assists", "score")}
                 for player in players:
                     if not isinstance(player, dict):
                         continue
+                    for key in field_counts:
+                        if str(player.get(key, "")).strip() not in {"", "?"}:
+                            field_counts[key] += 1
                     detected_name = str(player.get("name", "")).strip()
                     matched_name = _match_friend_name(detected_name, expected_usernames)
                     if not matched_name:
@@ -812,7 +818,15 @@ def extract_game_stats(image_path, expected_usernames):
                 if unmatched:
                     normalized["_unmatched_names"] = unmatched
                 if normalized:
-                    logger.warning("AI vision recognition completed for game stats")
+                    logger.warning(
+                        "AI vision recognition completed for game stats "
+                        "(matched=%d kills=%d deaths=%d assists=%d score=%d)",
+                        len(normalized) - (1 if "_unmatched_names" in normalized else 0),
+                        field_counts["kills"],
+                        field_counts["deaths"],
+                        field_counts["assists"],
+                        field_counts["score"],
+                    )
                     return normalized
         except Exception as error:
             logger.warning("AI vision recognition failed for game stats: %s", error)
