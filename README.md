@@ -84,6 +84,32 @@ POSTGRES_PASSWORD=your-password
 
 Do not commit `.env` or real credentials.
 
+### Local Qwen picture recognition
+
+Set these values in `.env` to use a local Ollama/Qwen vision model instead of Tesseract:
+
+```env
+FILE_RECOGNITION_PROVIDER=qwen
+FILE_RECOGNITION_FALLBACK=true
+AI_API_FORMAT=ollama
+AI_BASE_URL=http://host.docker.internal:11434
+AI_MODEL=qwen3-vl:8b-instruct
+AI_TIMEOUT_SECONDS=120
+```
+
+The Docker web container can reach Ollama on the Windows host through `host.docker.internal`.
+Make sure the model is installed and set `AI_MODEL` to the exact name returned by `ollama list`.
+
+For an OpenAI-compatible Qwen server, use:
+
+```env
+FILE_RECOGNITION_PROVIDER=qwen
+AI_API_FORMAT=openai
+AI_BASE_URL=http://host.docker.internal:8000/v1
+AI_MODEL=the-qwen-model-name
+AI_API_KEY=optional-key
+```
+
 ## Run with Docker
 
 From the `DB1.0` directory:

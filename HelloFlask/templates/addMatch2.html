@@ -424,6 +424,10 @@ input:focus {
                 matchPhotoStatus.textContent =
                     'No registered players were detected.';
             }
+            if (result.unmatched_names && result.unmatched_names.length > 0) {
+                matchPhotoStatus.textContent +=
+                    ' Unmatched names: ' + result.unmatched_names.join(', ') + '.';
+            }
         } catch (error) {
             matchPhotoStatus.textContent = error.message;
         }

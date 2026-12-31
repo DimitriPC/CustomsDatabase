@@ -257,9 +257,13 @@ def scan_match_photo():
         )
         users_by_name = {user.username.lower(): user for user in users}
         players = []
+        unmatched_names = []
         team_slots = {1: 0, 2: 0}
         for detected in detected_names:
             name = detected["name"] if isinstance(detected, dict) else detected
+            if isinstance(detected, dict) and detected.get("matched") is False:
+                unmatched_names.append(name)
+                continue
             team = detected.get("team") if isinstance(detected, dict) else None
             user = users_by_name.get(name.lower())
             if user:
@@ -275,7 +279,7 @@ def scan_match_photo():
                     "slot": team_slots[team],
                     "side": "home" if team == 1 else "away"
                 })
-        return jsonify({"players": players})
+        return jsonify({"players": players, "unmatched_names": unmatched_names})
     except Exception:
         current_app.logger.exception("Match photo OCR failed")
         return jsonify({"error": "Photo scanning failed"}), 500

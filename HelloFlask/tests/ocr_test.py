@@ -1,4 +1,81 @@
 from ocr import extract_game_stats, _match_usernames, _assign_detected_team_sides
+import file_recognition
+
+
+def test_ai_recognition_extracts_fenced_json(monkeypatch, tmp_path):
+    image = tmp_path / "scoreboard.jpg"
+    image.write_bytes(b"fake")
+
+    monkeypatch.setenv("FILE_RECOGNITION_PROVIDER", "qwen")
+    monkeypatch.setenv("AI_API_FORMAT", "ollama")
+    monkeypatch.setattr(
+        file_recognition,
+        "_post_json",
+        lambda config, payload: {
+            "message": {
+                "content": '```json\n{"player1":{"kills":3,"assists":1,"deaths":2,"score":900}}\n```'
+            }
+        },
+    )
+
+    result = file_recognition.recognize_json(str(image), "extract stats")
+
+    assert result["player1"]["kills"] == 3
+
+
+def test_ai_recognition_uses_openai_compatible_endpoint():
+    config = {
+        "api_format": "openai",
+        "base_url": "http://qwen-server:8000/v1",
+    }
+
+    assert file_recognition._endpoint(config) == (
+        "http://qwen-server:8000/v1/chat/completions"
+    )
+
+
+def test_ollama_payload_contains_schema_and_generation_options():
+    config = {
+        "api_format": "ollama",
+        "model": "qwen3-vl:8b-instruct",
+    }
+
+    payload = file_recognition._build_payload(
+        config,
+        "Read the scoreboard",
+        "encoded-image",
+    )
+
+    assert payload["format"]["required"] == ["players"]
+    assert payload["options"] == {
+        "temperature": 0,
+        "num_ctx": 8192,
+        "num_predict": 4000,
+    }
+
+
+def test_invalid_ai_json_error_includes_done_reason(monkeypatch, tmp_path):
+    image = tmp_path / "scoreboard.jpg"
+    image.write_bytes(b"fake")
+
+    monkeypatch.setenv("FILE_RECOGNITION_PROVIDER", "ai")
+    monkeypatch.setenv("AI_API_FORMAT", "ollama")
+    monkeypatch.setattr(
+        file_recognition,
+        "_post_json",
+        lambda config, payload: {
+            "done_reason": "length",
+            "message": {"content": "I could not parse this scoreboard"},
+        },
+    )
+
+    try:
+        file_recognition.recognize_json(str(image), "Read the scoreboard")
+        raise AssertionError("Expected invalid JSON to raise")
+    except ValueError as error:
+        message = str(error)
+        assert "done_reason='length'" in message
+        assert "I could not parse" in message
 
 
 def test_username_matching_rejects_unknown_and_duplicate_lines():

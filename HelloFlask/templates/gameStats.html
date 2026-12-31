@@ -463,6 +463,14 @@ td.center {
             <span style="color:var(--muted); margin-left:8px;">
                 {{ ocr_stats|length }} player row(s) extracted. Review before saving.
             </span>
+            {% if ocr_stats.get('_unmatched_names') %}
+            <div style="margin-top:12px; color:#ffb454;">
+                <strong>Names not matched to friends:</strong>
+                {% for unmatched in ocr_stats['_unmatched_names'] %}
+                    {{ unmatched.name }}{% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
         {% endif %}
 
