@@ -797,6 +797,7 @@ def extract_game_stats(image_path, expected_usernames):
                 normalized = {}
                 unmatched = []
                 field_counts = {key: 0 for key in ("kills", "deaths", "assists", "score")}
+                parsed_lines = []
                 for player in players:
                     if not isinstance(player, dict):
                         continue
@@ -805,6 +806,15 @@ def extract_game_stats(image_path, expected_usernames):
                             field_counts[key] += 1
                     detected_name = str(player.get("name", "")).strip()
                     matched_name = _match_friend_name(detected_name, expected_usernames)
+                    parsed_lines.append({
+                        "detected_name": detected_name or "?",
+                        "matched_name": matched_name,
+                        "team": str(player.get("team", "") or ""),
+                        "kills": str(player.get("kills", "") or ""),
+                        "deaths": str(player.get("deaths", "") or ""),
+                        "assists": str(player.get("assists", "") or ""),
+                        "score": str(player.get("score", "") or ""),
+                    })
                     if not matched_name:
                         unmatched.append({
                             "name": detected_name or "?",
@@ -826,6 +836,10 @@ def extract_game_stats(image_path, expected_usernames):
                         field_counts["deaths"],
                         field_counts["assists"],
                         field_counts["score"],
+                    )
+                    logger.warning(
+                        "AI scoreboard parsed lines: %s",
+                        json.dumps(parsed_lines, ensure_ascii=False),
                     )
                     return normalized
         except Exception as error:

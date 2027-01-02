@@ -1,6 +1,6 @@
 services:
   web:
-    build: .
+    image: ${R6DATABASE_IMAGE:-customsapp:latest}
     container_name: customsApp
     depends_on:
       db:

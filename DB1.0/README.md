@@ -189,6 +189,22 @@ Flask migrations are stored in `migrations/`.
 
 Production and Docker containers run `flask db upgrade` automatically before Gunicorn starts.
 
+## Automated deployment
+
+Pushes and pull requests run the backend tests, frontend lint, and frontend production build. A push to `main` additionally builds and publishes a Docker image to GitHub Container Registry, then deploys it to the production server through SSH.
+
+Configure these GitHub Actions secrets:
+
+- `DEPLOY_HOST`: production server hostname or IP address
+- `DEPLOY_USER`: SSH deployment user
+- `DEPLOY_SSH_KEY`: private SSH key for that user
+- `DEPLOY_PORT`: SSH port, normally `22`
+- `DEPLOY_PATH`: absolute directory on the server containing `docker-compose.prod.yml` and the deployment script
+
+The deployment environment also needs an existing server `.env` file with `DATABASE_URL`, `SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`.
+
+The server must allow Docker and Docker Compose access for `DEPLOY_USER`, and its firewall must permit outbound access to GitHub Container Registry.
+
 ## Testing
 
 The automated tests use an isolated in-memory SQLite database configured by `TestConfig`.
